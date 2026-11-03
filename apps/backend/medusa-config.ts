@@ -27,5 +27,6 @@ module.exports = defineConfig({
     { resolve: './src/modules/vehicle' },
     { resolve: './src/modules/inventory' },
     { resolve: './src/modules/service' },
+    { resolve: './src/modules/purchase' },
   ],
 })

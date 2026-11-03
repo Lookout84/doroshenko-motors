@@ -91,6 +91,24 @@ export interface Dictionary {
     success: string
     error: string
   }
+  cart: {
+    title: string
+    empty: string
+    total: string
+    remove: string
+    toCatalog: string
+    add: string
+    added: string
+  }
+  order: {
+    title: string
+    name: string
+    phone: string
+    note: string
+    submit: string
+    success: string
+    error: string
+  }
 }
 
 const dictionaries: Record<Locale, Dictionary> = {

@@ -3,6 +3,7 @@ import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
 import { isLocale } from '@/i18n/config'
 import { getDictionary } from '@/i18n/dictionaries'
+import { CartProvider } from '@/lib/cart-context'
 
 export default async function LocaleLayout({
   children,
@@ -20,10 +21,10 @@ export default async function LocaleLayout({
   const dict = getDictionary(locale)
 
   return (
-    <>
+    <CartProvider>
       <Header locale={locale} dict={dict} />
       <main className="flex-1">{children}</main>
       <Footer dict={dict} />
-    </>
+    </CartProvider>
   )
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Locale } from '@doroshenko-motors/shared'
+import { CartLink } from '@/components/cart-link'
 import type { Dictionary } from '@/i18n/dictionaries'
 
 interface HeaderProps {
@@ -43,12 +44,15 @@ export function Header({ locale, dict }: HeaderProps) {
             {dict.header.nav.service}
           </Link>
         </nav>
-        <a
-          href={`tel:${dict.header.phone.replace(/\s/g, '')}`}
-          className="text-sm font-semibold text-zinc-900"
-        >
-          {dict.header.phone}
-        </a>
+        <div className="flex items-center gap-6">
+          <CartLink locale={locale} label={dict.cart.title} />
+          <a
+            href={`tel:${dict.header.phone.replace(/\s/g, '')}`}
+            className="text-sm font-semibold text-zinc-900"
+          >
+            {dict.header.phone}
+          </a>
+        </div>
       </div>
     </header>
   )

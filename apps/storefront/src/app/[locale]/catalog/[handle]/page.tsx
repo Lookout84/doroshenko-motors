@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Locale } from '@doroshenko-motors/shared'
-import { ReserveButton } from '@/components/reserve-button'
+import { AddToCartButton } from '@/components/add-to-cart-button'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getCatalogItem, type StockDetail } from '@/lib/api'
 import { formatPriceUah } from '@/lib/format'
@@ -80,7 +80,13 @@ export default async function CatalogItemPage({
       <h1 className="mt-3 text-3xl font-bold">{item.title}</h1>
       <p className="mt-4 text-2xl font-semibold">{formatPriceUah(item.price_uah)}</p>
 
-      <ReserveButton handle={handle} status={stock.status} dict={dict} />
+      <AddToCartButton
+        handle={handle}
+        title={item.title}
+        priceUah={item.price_uah}
+        status={stock.status}
+        dict={dict}
+      />
 
       <dl className="mt-6 divide-y divide-zinc-100 border-y border-zinc-100">
         <Row label={dict.detail.inventoryNumber} value={stock.inventory_number} />

@@ -1,18 +1,20 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import type { Dictionary } from '@/i18n/dictionaries'
 import type { StockStatus } from '@/lib/api'
+import { useCart } from '@/lib/cart-context'
 
-interface ReserveButtonProps {
+interface AddToCartButtonProps {
   handle: string
+  title: string
+  priceUah: number | null
   status: StockStatus
   dict: Dictionary
 }
 
-export function ReserveButton({ handle, status, dict }: ReserveButtonProps) {
-  const router = useRouter()
+export function AddToCartButton({ handle, title, priceUah, status, dict }: AddToCartButtonProps) {
+  const { addItem } = useCart()
   const [message, setMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -29,14 +31,11 @@ export function ReserveButton({ handle, status, dict }: ReserveButtonProps) {
     setMessage(null)
     try {
       const response = await fetch(`/api/reserve/${handle}`, { method: 'POST' })
-      const data = (await response.json()) as { message?: string; reserved_until?: string }
       if (response.ok) {
-        const time = data.reserved_until
-          ? new Date(data.reserved_until).toLocaleString('uk-UA')
-          : ''
-        setMessage(dict.reserve.success.replace('{time}', time))
-        router.refresh()
+        addItem({ handle, title, price_uah: priceUah })
+        setMessage(dict.cart.added)
       } else {
+        const data = (await response.json()) as { message?: string }
         setMessage(data.message ?? dict.reserve.conflict)
       }
     } catch {
@@ -54,7 +53,7 @@ export function ReserveButton({ handle, status, dict }: ReserveButtonProps) {
         disabled={loading}
         className="rounded-md bg-brand px-6 py-3 text-sm font-semibold text-white disabled:opacity-60"
       >
-        {loading ? '…' : dict.reserve.button}
+        {loading ? '…' : dict.cart.add}
       </button>
       {message && <p className="mt-2 text-sm text-zinc-600">{message}</p>}
     </div>

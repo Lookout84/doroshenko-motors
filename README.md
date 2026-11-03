@@ -84,6 +84,7 @@ pnpm backend:dev
   статус (`available`/`reserved`/`sold`), `reserved_until`, атрибути типів
   `engine`/`gearbox`/`part`, дані донора.
 - `service` — послуга заміни двигуна `engine_service`.
+- `purchase` — замовлення `purchase_order` (знімок позицій, дані клієнта, сума).
 
 Зв'язки: `Product ↔ StockItem` (1:1), `Product ↔ VehicleModification` (M2M — сумісність).
 
@@ -123,6 +124,20 @@ Storefront: `/uk/catalog` (каталог із фільтрами за типо�
 - `POST /store/services/:slug/book` — заявка на запис (ім’я, телефон, дата).
 
 Storefront: `/uk/services` (список) і `/uk/services/:slug` (деталі + форма запису).
+
+## Кошик і замовлення
+
+Кожна позиція унікальна (залишок = 1), тому додавання до кошика одразу резервує її
+на 30 хв через `POST /store/catalog/:handle/reserve`. Оформлення замовлення переводить
+зарезервовані позиції у статус `sold` і створює `purchase_order`.
+
+- `POST /store/orders` — тіло: `{ customer_name, customer_phone, note?, items: [{ handle }] }`.
+  Валідує, що всі позиції зарезервовані, атомарно переводить `reserved → sold`,
+  зберігає знімок замовлення.
+
+Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk/cart` з формою
+оформлення; проксі `POST /api/orders`. Статус позиції відображається на сторінці товару:
+доступна → «У кошик», продана → «Продано», зарезервована → «Зарезервовано».
 
 ## Примітки щодо Medusa v2
 
