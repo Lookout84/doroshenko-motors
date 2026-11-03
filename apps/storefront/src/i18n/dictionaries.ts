@@ -26,6 +26,45 @@ export interface Dictionary {
     ok: string
     error: string
   }
+  stockStatus: {
+    available: string
+    reserved: string
+    sold: string
+  }
+  catalog: {
+    title: string
+    empty: string
+    filter: {
+      all: string
+      engine: string
+      gearbox: string
+      part: string
+    }
+  }
+  detail: {
+    back: string
+    condition: string
+    donor: string
+    compatibility: string
+    mileage: string
+    warranty: string
+    video: string
+    notFound: string
+    engineCode: string
+    volume: string
+    fuel: string
+    power: string
+    gearboxType: string
+    gearboxCode: string
+    gears: string
+    drive: string
+    category: string
+    oem: string
+    inventoryNumber: string
+    fuelValues: Record<string, string>
+    gearboxValues: Record<string, string>
+    driveValues: Record<string, string>
+  }
 }
 
 const dictionaries: Record<Locale, Dictionary> = {

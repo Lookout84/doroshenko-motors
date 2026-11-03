@@ -8,12 +8,11 @@ interface HeaderProps {
 }
 
 export function Header({ locale, dict }: HeaderProps) {
-  // Маршрути каталогу (двигуни, КПП, запчастини, сервіс) додаються в наступних ітераціях.
-  const upcoming = [
-    dict.header.nav.engines,
-    dict.header.nav.gearboxes,
-    dict.header.nav.parts,
-    dict.header.nav.service,
+  // Маршрут «Заміна двигуна» додається в наступних ітераціях.
+  const catalogLinks = [
+    { label: dict.header.nav.engines, href: `/${locale}/catalog?type=engine` },
+    { label: dict.header.nav.gearboxes, href: `/${locale}/catalog?type=gearbox` },
+    { label: dict.header.nav.parts, href: `/${locale}/catalog?type=part` },
   ]
 
   return (
@@ -29,11 +28,18 @@ export function Header({ locale, dict }: HeaderProps) {
           >
             {dict.header.nav.home}
           </Link>
-          {upcoming.map((label) => (
-            <span key={label} className="text-sm font-medium text-zinc-400" title="Скоро">
-              {label}
-            </span>
+          {catalogLinks.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="text-sm font-medium text-zinc-600 hover:text-zinc-900"
+            >
+              {item.label}
+            </Link>
           ))}
+          <span className="text-sm font-medium text-zinc-400" title="Скоро">
+            {dict.header.nav.service}
+          </span>
         </nav>
         <a
           href={`tel:${dict.header.phone.replace(/\s/g, '')}`}

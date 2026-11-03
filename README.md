@@ -101,6 +101,16 @@ erDiagram
   }
 ```
 
+## Каталог (store API + storefront)
+
+Кастомні store API-маршрути:
+
+- `GET /store/catalog` — список позицій (фільтр `?type=engine|gearbox|part`).
+- `GET /store/catalog/:handle` — деталі позиції: атрибути, донор, сумісність.
+
+Storefront: `/uk/catalog` (каталог із фільтрами за типом) та `/uk/catalog/:handle`
+(сторінка товару з атрибутами, донором і сумісністю).
+
 ## Примітки щодо Medusa v2
 
 - Redis підключено через модуль `workflow-engine-redis` (фонові задачі, workflow,

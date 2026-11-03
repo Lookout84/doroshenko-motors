@@ -22,5 +22,59 @@
   "status": {
     "ok": "Магазин доступний. Товарів у каталозі: {count}",
     "error": "Не вдалося з'єднатися з бекендом"
+  },
+  "stockStatus": {
+    "available": "В наявності",
+    "reserved": "Зарезервовано",
+    "sold": "Продано"
+  },
+  "catalog": {
+    "title": "Каталог запчастин",
+    "empty": "Нічого не знайдено",
+    "filter": {
+      "all": "Всі",
+      "engine": "Двигуни",
+      "gearbox": "КПП",
+      "part": "Запчастини"
+    }
+  },
+  "detail": {
+    "back": "← Назад до каталогу",
+    "condition": "Стан",
+    "donor": "Донор",
+    "compatibility": "Сумісність",
+    "mileage": "Пробіг",
+    "warranty": "Гарантія",
+    "video": "Відео запуску",
+    "notFound": "Товар не знайдено",
+    "engineCode": "Код двигуна",
+    "volume": "Об'єм",
+    "fuel": "Паливо",
+    "power": "Потужність",
+    "gearboxType": "Тип КПП",
+    "gearboxCode": "Код КПП",
+    "gears": "Передач",
+    "drive": "Привід",
+    "category": "Категорія",
+    "oem": "OEM-номери",
+    "inventoryNumber": "Інвентарний номер",
+    "fuelValues": {
+      "petrol": "Бензин",
+      "diesel": "Дизель",
+      "hybrid": "Гібрид",
+      "electric": "Електро",
+      "gas": "Газ"
+    },
+    "gearboxValues": {
+      "manual": "МКПП",
+      "automatic": "АКПП",
+      "robot": "Робот",
+      "cvt": "CVT"
+    },
+    "driveValues": {
+      "fwd": "Передній",
+      "rwd": "Задній",
+      "awd": "Повний"
+    }
   }
 }
