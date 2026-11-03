@@ -53,31 +53,61 @@ pnpm backend:dev
 
 ## Команди
 
-| Команда                               | Опис                           |
-| ------------------------------------- | ------------------------------ |
-| `pnpm dev`                            | Бекенд + storefront паралельно |
-| `pnpm backend:dev`                    | Тільки Medusa backend          |
-| `pnpm storefront:dev`                 | Тільки storefront              |
-| `pnpm build`                          | Збірка всього workspace        |
-| `pnpm lint`                           | Лінтинг усіх пакетів           |
-| `pnpm format`                         | Форматування Prettier          |
-| `pnpm docker:up` / `pnpm docker:down` | Docker Compose                 |
+| Команда                                                           | Опис                           |
+| ----------------------------------------------------------------- | ------------------------------ |
+| `pnpm dev`                                                        | Бекенд + storefront паралельно |
+| `pnpm backend:dev`                                                | Тільки Medusa backend          |
+| `pnpm storefront:dev`                                             | Тільки storefront              |
+| `pnpm --filter @doroshenko-motors/backend seed`                   | Заповнити тестовими даними     |
+| `pnpm --filter @doroshenko-motors/backend import:inventory <csv>` | Імпорт складу з CSV            |
+| `pnpm build`                                                      | Збірка всього workspace        |
+| `pnpm lint`                                                       | Лінтинг усіх пакетів           |
+| `pnpm format`                                                     | Форматування Prettier          |
+| `pnpm docker:up` / `pnpm docker:down`                             | Docker Compose                 |
 
 ## Порти
 
-| Сервіс               | Порт |
-| -------------------- | ---- |
-| Medusa API + адмінка | 9000 |
-| Storefront           | 3000 |
-| PostgreSQL           | 5432 |
-| Redis                | 6379 |
-| Meilisearch          | 7700 |
+| Сервіс               | Порт                                |
+| -------------------- | ----------------------------------- |
+| Medusa API + адмінка | 9000                                |
+| Storefront           | 3000 (може зсунутись, якщо зайнято) |
+| PostgreSQL           | 55432 (→5432 у контейнері)          |
+| Redis                | 56379 (→6379 у контейнері)          |
+| Meilisearch          | 7700                                |
+
+## Модель даних
+
+Кастомні модулі Medusa:
+
+- `vehicle` — ієрархія сумісності: `vehicle_make` → `vehicle_model` → `vehicle_generation` → `vehicle_modification`.
+- `product_inventory` — унікальні складські позиції `stock_item`: інвентарний номер,
+  статус (`available`/`reserved`/`sold`), `reserved_until`, атрибути типів
+  `engine`/`gearbox`/`part`, дані донора.
+- `service` — послуга заміни двигуна `engine_service`.
+
+Зв'язки: `Product ↔ StockItem` (1:1), `Product ↔ VehicleModification` (M2M — сумісність).
+
+```mermaid
+erDiagram
+  PRODUCT ||--|| STOCK_ITEM : "1:1 (inventory_number, status)"
+  PRODUCT }o--o{ VEHICLE_MODIFICATION : "M2M compatibility"
+  VEHICLE_MAKE ||--o{ VEHICLE_MODEL : "has"
+  VEHICLE_MODEL ||--o{ VEHICLE_GENERATION : "has"
+  VEHICLE_GENERATION ||--o{ VEHICLE_MODIFICATION : "has"
+  ENGINE_SERVICE {
+    string title
+    int price_from
+    int duration_hours
+  }
+```
 
 ## Примітки щодо Medusa v2
 
 - Redis підключено через модуль `workflow-engine-redis` (фонові задачі, workflow,
-  зокрема майбутнє резервування позицій).
+  зокрема резервування позицій). Event bus залишається локальним (для dev).
 - pnpm 11+ дозволяє build-скрипти залежностей лише через `allowBuilds`
   у `pnpm-workspace.yaml` (ключ `onlyBuiltDependencies` застарів).
-- Кастомні модулі, зв'язки та seed з'являться в наступній ітерації
-  (див. `apps/backend/src/{modules,links,jobs,workflows,scripts}`).
+- `medusa develop` **не** запускає міграції автоматично — перед першим стартом
+  виконайте `pnpm --filter @doroshenko-motors/backend exec medusa db:migrate`.
+- Ім'я кастомного модуля `product_inventory` і таблиці `stock_item` обрано,
+  щоб уникнути конфлікту зі вбудованим Inventory module (таблиця `inventory_item`).
