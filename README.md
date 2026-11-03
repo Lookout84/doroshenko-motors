@@ -131,13 +131,29 @@ Storefront: `/uk/services` (список) і `/uk/services/:slug` (деталі 
 на 30 хв через `POST /store/catalog/:handle/reserve`. Оформлення замовлення переводить
 зарезервовані позиції у статус `sold` і створює `purchase_order`.
 
-- `POST /store/orders` — тіло: `{ customer_name, customer_phone, note?, items: [{ handle }] }`.
+- `POST /store/orders` — тіло: `{ customer_name, customer_phone, note?, items: [{ handle }], delivery? }`.
   Валідує, що всі позиції зарезервовані, атомарно переводить `reserved → sold`,
-  зберігає знімок замовлення.
+  зберігає знімок замовлення та доставку.
+- `GET /store/delivery-options` — способи доставки: `pickup` (самовивіз, 0 грн)
+  і `nova_poshta` (вантаж/палета, фіксована вартість — заглушка).
 
 Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk/cart` з формою
-оформлення; проксі `POST /api/orders`. Статус позиції відображається на сторінці товару:
-доступна → «У кошик», продана → «Продано», зарезервована → «Зарезервовано».
+оформлення та вибором доставки; проксі `POST /api/orders` і `GET /api/delivery-options`.
+Статус позиції відображається на сторінці товару: доступна → «У кошик», продана →
+«Продано», зарезервована → «Зарезервовано».
+
+## Доставка
+
+Важка доставка (двигуни/КПП 100–250 кг) підтримує два способи:
+
+- **Самовивіз** — безкоштовно.
+- **Нова пошта (вантаж/палета)** — фіксована вартість у
+  [delivery.ts](apps/backend/src/lib/delivery.ts) (`NOVA_POSHTA_DELIVERY_COST_UAH`).
+  Реальний розрахунок вартості й довідник відділень підключаються через API Нової
+  пошти (потрібен API-ключ), тому на старті — заглушка.
+
+Метод, місто та відділення зберігаються в `purchase_order`
+(`delivery_method`, `delivery_city`, `delivery_branch`, `delivery_cost_uah`).
 
 ## Примітки щодо Medusa v2
 

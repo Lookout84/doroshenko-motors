@@ -1,18 +1,48 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Dictionary } from '@/i18n/dictionaries'
 import { useCart } from '@/lib/cart-context'
+import { formatPriceUah } from '@/lib/format'
+
+interface ShippingOption {
+  id: string
+  price_uah: number
+}
 
 export function CheckoutForm({ dict }: { dict: Dictionary }) {
-  const { items, clear } = useCart()
+  const { items, clear, totalUah } = useCart()
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
+  const [options, setOptions] = useState<ShippingOption[]>([])
+  const [method, setMethod] = useState('pickup')
+  const [city, setCity] = useState('')
+  const [branch, setBranch] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/delivery-options')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { options?: ShippingOption[] } | null) => {
+        if (!cancelled && data?.options?.length) {
+          setOptions(data.options)
+        }
+      })
+      .catch(() => {
+        // якщо опції не завантажились — лишаємо самовивіз (вартість 0)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const deliveryCost = options.find((option) => option.id === method)?.price_uah ?? 0
+  const grandTotal = totalUah + deliveryCost
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -28,6 +58,10 @@ export function CheckoutForm({ dict }: { dict: Dictionary }) {
           customer_phone: phone,
           note: note.trim() || undefined,
           items: items.map((item) => ({ handle: item.handle })),
+          delivery:
+            method === 'nova_poshta'
+              ? { method, city: city.trim(), branch: branch.trim() }
+              : { method },
         }),
       })
       const data = (await response.json()) as { message?: string }
@@ -37,6 +71,8 @@ export function CheckoutForm({ dict }: { dict: Dictionary }) {
         setName('')
         setPhone('')
         setNote('')
+        setCity('')
+        setBranch('')
       } else {
         setError(data.message ?? dict.order.error)
       }
@@ -74,6 +110,59 @@ export function CheckoutForm({ dict }: { dict: Dictionary }) {
         />
       </div>
 
+      <fieldset className="space-y-2">
+        <legend className="block text-sm font-medium">{dict.delivery.title}</legend>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="delivery"
+            value="pickup"
+            checked={method === 'pickup'}
+            onChange={() => setMethod('pickup')}
+          />
+          {dict.delivery.pickup}
+        </label>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="delivery"
+            value="nova_poshta"
+            checked={method === 'nova_poshta'}
+            onChange={() => setMethod('nova_poshta')}
+          />
+          {dict.delivery.novaPoshta}
+          {deliveryCost > 0 && (
+            <span className="text-zinc-500">(+{formatPriceUah(deliveryCost)})</span>
+          )}
+        </label>
+      </fieldset>
+
+      {method === 'nova_poshta' && (
+        <>
+          <div>
+            <label className="block text-sm font-medium">{dict.delivery.city}</label>
+            <input
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              required
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium">{dict.delivery.branch}</label>
+            <input
+              value={branch}
+              onChange={(event) => setBranch(event.target.value)}
+              required
+              className={inputClass}
+            />
+          </div>
+        </>
+      )}
+
       <div>
         <label className="block text-sm font-medium">{dict.order.note}</label>
         <textarea
@@ -83,6 +172,11 @@ export function CheckoutForm({ dict }: { dict: Dictionary }) {
           className={inputClass}
         />
       </div>
+
+      <p className="text-right text-sm text-zinc-600">
+        {dict.delivery.cost}: {formatPriceUah(deliveryCost)} · {dict.delivery.total}:{' '}
+        {formatPriceUah(grandTotal)}
+      </p>
 
       <button
         type="submit"

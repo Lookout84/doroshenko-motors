@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { ContainerRegistrationKeys } from '@medusajs/framework/utils'
+import { getDeliveryPrice, isDeliveryMethod } from '../../../lib/delivery'
 import { INVENTORY_MODULE } from '../../../modules/inventory'
 import InventoryModuleService from '../../../modules/inventory/service'
 import { PURCHASE_MODULE } from '../../../modules/purchase'
@@ -10,10 +11,17 @@ interface OrderBody {
   customer_phone?: unknown
   note?: unknown
   items?: unknown
+  delivery?: unknown
 }
 
 interface OrderItemInput {
   handle?: unknown
+}
+
+interface DeliveryInput {
+  method?: unknown
+  city?: unknown
+  branch?: unknown
 }
 
 interface RawPrice {
@@ -56,6 +64,23 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return
   }
 
+  // Доставка
+  const delivery = (body.delivery ?? {}) as DeliveryInput
+  const deliveryMethod = isDeliveryMethod(delivery.method) ? delivery.method : 'pickup'
+  const deliveryCity =
+    typeof delivery.city === 'string' && delivery.city.trim() !== '' ? delivery.city.trim() : null
+  const deliveryBranch =
+    typeof delivery.branch === 'string' && delivery.branch.trim() !== ''
+      ? delivery.branch.trim()
+      : null
+
+  if (deliveryMethod === 'nova_poshta' && (!deliveryCity || !deliveryBranch)) {
+    res.status(400).json({ message: 'Для доставки Новою поштою вкажіть місто та відділення' })
+    return
+  }
+
+  const deliveryCostUah = getDeliveryPrice(deliveryMethod)
+
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const inventoryService = req.scope.resolve(INVENTORY_MODULE) as InventoryModuleService
 
@@ -97,7 +122,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   }
 
   // 3. Запис замовлення
-  const totalUah = resolved.reduce((sum, item) => sum + item.price, 0)
+  const itemsTotalUah = resolved.reduce((sum, item) => sum + item.price, 0)
+  const totalUah = itemsTotalUah + deliveryCostUah
   const purchaseService = req.scope.resolve(PURCHASE_MODULE) as PurchaseModuleService
 
   const order = await purchaseService.createPurchaseOrders({
@@ -105,6 +131,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     customer_phone: customerPhone,
     note,
     total_uah: totalUah,
+    delivery_method: deliveryMethod,
+    delivery_city: deliveryCity,
+    delivery_branch: deliveryBranch,
+    delivery_cost_uah: deliveryCostUah,
     items: resolved.map((item) => ({
       handle: item.handle,
       title: item.title,
@@ -116,6 +146,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     order: {
       id: order.id,
       total_uah: order.total_uah,
+      delivery_method: order.delivery_method,
+      delivery_city: order.delivery_city,
+      delivery_branch: order.delivery_branch,
+      delivery_cost_uah: order.delivery_cost_uah,
       customer_name: order.customer_name,
     },
   })

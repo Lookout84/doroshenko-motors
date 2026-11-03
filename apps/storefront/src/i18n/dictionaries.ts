@@ -109,6 +109,15 @@ export interface Dictionary {
     success: string
     error: string
   }
+  delivery: {
+    title: string
+    pickup: string
+    novaPoshta: string
+    city: string
+    branch: string
+    cost: string
+    total: string
+  }
 }
 
 const dictionaries: Record<Locale, Dictionary> = {
