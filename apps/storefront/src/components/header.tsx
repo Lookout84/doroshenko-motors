@@ -8,7 +8,6 @@ interface HeaderProps {
 }
 
 export function Header({ locale, dict }: HeaderProps) {
-  // Маршрут «Заміна двигуна» додається в наступних ітераціях.
   const catalogLinks = [
     { label: dict.header.nav.engines, href: `/${locale}/catalog?type=engine` },
     { label: dict.header.nav.gearboxes, href: `/${locale}/catalog?type=gearbox` },
@@ -37,9 +36,12 @@ export function Header({ locale, dict }: HeaderProps) {
               {item.label}
             </Link>
           ))}
-          <span className="text-sm font-medium text-zinc-400" title="Скоро">
+          <Link
+            href={`/${locale}/services`}
+            className="text-sm font-medium text-zinc-600 hover:text-zinc-900"
+          >
             {dict.header.nav.service}
-          </span>
+          </Link>
         </nav>
         <a
           href={`tel:${dict.header.phone.replace(/\s/g, '')}`}

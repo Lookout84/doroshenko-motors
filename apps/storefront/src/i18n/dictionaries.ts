@@ -73,6 +73,24 @@ export interface Dictionary {
     unavailable: string
     sold: string
   }
+  services: {
+    title: string
+    back: string
+    priceFrom: string
+    duration: string
+    hours: string
+    notFound: string
+  }
+  booking: {
+    title: string
+    name: string
+    phone: string
+    date: string
+    note: string
+    submit: string
+    success: string
+    error: string
+  }
 }
 
 const dictionaries: Record<Locale, Dictionary> = {

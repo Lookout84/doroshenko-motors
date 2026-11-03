@@ -1,4 +1,5 @@
 import { model } from '@medusajs/framework/utils'
+import { ServiceBooking } from './service-booking'
 
 export const Service = model.define('engine_service', {
   id: model.id().primaryKey(),
@@ -9,4 +10,5 @@ export const Service = model.define('engine_service', {
   price_from: model.number(),
   duration_hours: model.number(),
   is_active: model.boolean().default(true),
+  bookings: model.hasMany(() => ServiceBooking, { mappedBy: 'service' }),
 })

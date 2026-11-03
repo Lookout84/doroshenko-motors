@@ -114,6 +114,16 @@ erDiagram
 Storefront: `/uk/catalog` (каталог із фільтрами за типом) та `/uk/catalog/:handle`
 (сторінка товару з атрибутами, донором і сумісністю).
 
+## Послуги (заміна двигуна)
+
+Кастомний модуль `service`: сутність `engine_service` і `service_booking` (запис на дату).
+
+- `GET /store/services` — список активних послуг.
+- `GET /store/services/:slug` — деталі послуги.
+- `POST /store/services/:slug/book` — заявка на запис (ім’я, телефон, дата).
+
+Storefront: `/uk/services` (список) і `/uk/services/:slug` (деталі + форма запису).
+
 ## Примітки щодо Medusa v2
 
 - Redis підключено через модуль `workflow-engine-redis` (фонові задачі, workflow,

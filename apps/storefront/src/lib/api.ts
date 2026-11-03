@@ -85,3 +85,26 @@ export async function getCatalogItem(handle: string): Promise<CatalogDetail | nu
     return null
   }
 }
+
+export interface ServiceDetail {
+  id: string
+  slug: string
+  title: string
+  description: string | null
+  price_from: number
+  duration_hours: number
+}
+
+export async function getServices(): Promise<ServiceDetail[]> {
+  const data = await fetchJson<{ services: ServiceDetail[] }>('/store/services')
+  return data.services
+}
+
+export async function getService(slug: string): Promise<ServiceDetail | null> {
+  try {
+    const data = await fetchJson<{ service: ServiceDetail }>(`/store/services/${slug}`)
+    return data.service
+  } catch {
+    return null
+  }
+}
