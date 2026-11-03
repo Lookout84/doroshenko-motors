@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { Metadata } from 'next'
 import type { Locale } from '@doroshenko-motors/shared'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getCatalog, type CatalogType } from '@/lib/api'
@@ -17,6 +18,20 @@ const STATUS_BADGE: Record<string, string> = {
   available: 'bg-emerald-100 text-emerald-800',
   reserved: 'bg-amber-100 text-amber-800',
   sold: 'bg-zinc-200 text-zinc-600',
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: Locale }>
+}): Promise<Metadata> {
+  const { locale } = await params
+  const dict = getDictionary(locale)
+  return {
+    title: dict.seo.catalogTitle,
+    description: dict.seo.catalogDescription,
+    alternates: { canonical: `/${locale}/catalog` },
+  }
 }
 
 export default async function CatalogPage({

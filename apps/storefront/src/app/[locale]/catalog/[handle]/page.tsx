@@ -1,8 +1,16 @@
 import Link from 'next/link'
+import type { Metadata } from 'next'
 import type { Locale } from '@doroshenko-motors/shared'
 import { AddToCartButton } from '@/components/add-to-cart-button'
+import type { Dictionary } from '@/i18n/dictionaries'
 import { getDictionary } from '@/i18n/dictionaries'
-import { getCatalogItem, type StockDetail } from '@/lib/api'
+import {
+  getCatalog,
+  getCatalogItem,
+  type CatalogDetail,
+  type StockDetail,
+  type StockStatus,
+} from '@/lib/api'
 import { formatPriceUah } from '@/lib/format'
 
 const STATUS_BADGE: Record<string, string> = {
@@ -23,6 +31,25 @@ function donorLabel(stock: StockDetail): string | null {
   return parts.filter(Boolean).join(' ')
 }
 
+function buildDescription(item: CatalogDetail, dict: Dictionary): string {
+  const stock = item.stock
+  const parts: string[] = [dict.catalog.filter[stock.type]]
+  if (stock.engine_code) parts.push(stock.engine_code)
+  if (stock.gearbox_code) parts.push(stock.gearbox_code)
+  if (stock.category) parts.push(stock.category)
+  if (stock.condition) parts.push(stock.condition)
+  const donor = donorLabel(stock)
+  if (donor) parts.push(`${dict.detail.donor}: ${donor}`)
+  parts.push(dict.stockStatus[stock.status])
+  return parts.join(' • ')
+}
+
+function availabilityUrl(status: StockStatus): string {
+  if (status === 'available') return 'https://schema.org/InStock'
+  if (status === 'sold') return 'https://schema.org/SoldOut'
+  return 'https://schema.org/LimitedAvailability'
+}
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 py-2 text-sm">
@@ -30,6 +57,35 @@ function Row({ label, value }: { label: string; value: string }) {
       <dd className="text-right font-medium">{value}</dd>
     </div>
   )
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: Locale; handle: string }>
+}): Promise<Metadata> {
+  const { locale, handle } = await params
+  const dict = getDictionary(locale)
+  const item = await getCatalogItem(handle)
+  if (!item) {
+    return { title: dict.detail.notFound, robots: { index: false, follow: true } }
+  }
+
+  const typeLabel = dict.catalog.filter[item.stock.type]
+  const title = `${item.title} — ${typeLabel}`
+  const description = buildDescription(item, dict)
+
+  return {
+    title,
+    description,
+    alternates: { canonical: `/${locale}/catalog/${handle}` },
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      ...(item.thumbnail ? { images: [{ url: item.thumbnail }] } : {}),
+    },
+  }
 }
 
 export default async function CatalogItemPage({
@@ -57,9 +113,37 @@ export default async function CatalogItemPage({
 
   const stock = item.stock
   const donor = donorLabel(stock)
+  const description = buildDescription(item, dict)
+
+  const similar = (await getCatalog(stock.type))
+    .filter((entry) => entry.handle !== handle)
+    .sort((a, b) => {
+      const aAvailable = a.status === 'available' ? 0 : 1
+      const bAvailable = b.status === 'available' ? 0 : 1
+      return aAvailable - bAvailable
+    })
+    .slice(0, 4)
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: item.title,
+    sku: stock.inventory_number,
+    description: item.description ?? description,
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'UAH',
+      ...(item.price_uah !== null ? { price: (item.price_uah / 100).toFixed(2) } : {}),
+      availability: availabilityUrl(stock.status),
+    },
+  }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <Link href={`/${locale}/catalog`} className="text-sm text-zinc-500 hover:text-zinc-900">
         {dict.detail.back}
       </Link>
@@ -184,6 +268,25 @@ export default async function CatalogItemPage({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {similar.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold">{dict.detail.similar}</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {similar.map((entry) => (
+              <Link
+                key={entry.id}
+                href={`/${locale}/catalog/${entry.handle}`}
+                className="rounded-lg border border-zinc-200 p-4 transition hover:border-zinc-300"
+              >
+                <p className="text-xs text-zinc-500">{dict.catalog.filter[entry.type]}</p>
+                <p className="mt-1 font-medium">{entry.title}</p>
+                <p className="mt-1 text-sm text-zinc-600">{formatPriceUah(entry.price_uah)}</p>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
     </div>

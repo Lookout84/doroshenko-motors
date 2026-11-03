@@ -155,6 +155,20 @@ Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk
 Метод, місто та відділення зберігаються в `purchase_order`
 (`delivery_method`, `delivery_city`, `delivery_branch`, `delivery_cost_uah`).
 
+## SEO
+
+- Базові metadata: `title`/`description`/`canonical`/`openGraph` у кореневому
+  [layout.tsx](apps/storefront/src/app/layout.tsx) та `generateMetadata` на сторінках
+  (головна, каталог, товар, послуги, кошик).
+- [sitemap.ts](apps/storefront/src/app/sitemap.ts) — динамічна карта сайту
+  (`/sitemap.xml`): статичні маршрути + товари + послуги з бекенду.
+- [robots.ts](apps/storefront/src/app/robots.ts) — `/robots.txt`: закрито `/uk/cart`
+  та `/api/`, вказано sitemap.
+- Мікророзмітка JSON-LD `Product`/`Offer` на сторінці товару (наявність/ціна/SKU).
+- Продана позиція (`sold`) лишається в індексі та показує блок «Схожі товари»
+  (внутрішні посилання, корисність сторінки).
+- Базовий домен задається через `NEXT_PUBLIC_SITE_URL` (для production — реальний домен).
+
 ## Примітки щодо Medusa v2
 
 - Redis підключено через модуль `workflow-engine-redis` (фонові задачі, workflow,

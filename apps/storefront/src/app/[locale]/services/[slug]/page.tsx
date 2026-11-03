@@ -1,9 +1,28 @@
 import Link from 'next/link'
+import type { Metadata } from 'next'
 import type { Locale } from '@doroshenko-motors/shared'
 import { BookingForm } from '@/components/booking-form'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getService } from '@/lib/api'
 import { formatPriceUah } from '@/lib/format'
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: Locale; slug: string }>
+}): Promise<Metadata> {
+  const { locale, slug } = await params
+  const dict = getDictionary(locale)
+  const service = await getService(slug)
+  if (!service) {
+    return { title: dict.services.notFound, robots: { index: false, follow: true } }
+  }
+  return {
+    title: service.title,
+    description: service.description ?? dict.seo.servicesDescription,
+    alternates: { canonical: `/${locale}/services/${slug}` },
+  }
+}
 
 export default async function ServicePage({
   params,

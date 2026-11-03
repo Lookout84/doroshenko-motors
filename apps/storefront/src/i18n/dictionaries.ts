@@ -61,6 +61,7 @@ export interface Dictionary {
     category: string
     oem: string
     inventoryNumber: string
+    similar: string
     fuelValues: Record<string, string>
     gearboxValues: Record<string, string>
     driveValues: Record<string, string>
@@ -117,6 +118,15 @@ export interface Dictionary {
     branch: string
     cost: string
     total: string
+  }
+  seo: {
+    homeTitle: string
+    homeDescription: string
+    catalogTitle: string
+    catalogDescription: string
+    servicesTitle: string
+    servicesDescription: string
+    cartTitle: string
   }
 }
 

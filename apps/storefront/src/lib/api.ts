@@ -1,3 +1,5 @@
+import { cache } from 'react'
+
 const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ?? 'http://localhost:9000'
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? ''
 
@@ -71,20 +73,20 @@ async function fetchJson<T>(path: string): Promise<T> {
   return (await response.json()) as T
 }
 
-export async function getCatalog(type?: CatalogType): Promise<CatalogListItem[]> {
+export const getCatalog = cache(async (type?: CatalogType): Promise<CatalogListItem[]> => {
   const query = type ? `?type=${type}` : ''
   const data = await fetchJson<{ items: CatalogListItem[] }>(`/store/catalog${query}`)
   return data.items
-}
+})
 
-export async function getCatalogItem(handle: string): Promise<CatalogDetail | null> {
+export const getCatalogItem = cache(async (handle: string): Promise<CatalogDetail | null> => {
   try {
     const data = await fetchJson<{ item: CatalogDetail }>(`/store/catalog/${handle}`)
     return data.item
   } catch {
     return null
   }
-}
+})
 
 export interface ServiceDetail {
   id: string
@@ -95,16 +97,16 @@ export interface ServiceDetail {
   duration_hours: number
 }
 
-export async function getServices(): Promise<ServiceDetail[]> {
+export const getServices = cache(async (): Promise<ServiceDetail[]> => {
   const data = await fetchJson<{ services: ServiceDetail[] }>('/store/services')
   return data.services
-}
+})
 
-export async function getService(slug: string): Promise<ServiceDetail | null> {
+export const getService = cache(async (slug: string): Promise<ServiceDetail | null> => {
   try {
     const data = await fetchJson<{ service: ServiceDetail }>(`/store/services/${slug}`)
     return data.service
   } catch {
     return null
   }
-}
+})

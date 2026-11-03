@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import type { Locale } from '@doroshenko-motors/shared'
 import { getDictionary } from '@/i18n/dictionaries'
 import { sdk } from '@/lib/medusa/sdk'
@@ -13,6 +14,20 @@ async function getStoreInfo(): Promise<StoreInfo> {
     return { ok: true, productCount: count ?? 0 }
   } catch {
     return { ok: false, productCount: 0 }
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: Locale }>
+}): Promise<Metadata> {
+  const { locale } = await params
+  const dict = getDictionary(locale)
+  return {
+    title: dict.seo.homeTitle,
+    description: dict.seo.homeDescription,
+    alternates: { canonical: `/${locale}` },
   }
 }
 
