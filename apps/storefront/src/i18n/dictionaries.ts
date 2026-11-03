@@ -65,6 +65,14 @@ export interface Dictionary {
     gearboxValues: Record<string, string>
     driveValues: Record<string, string>
   }
+  reserve: {
+    button: string
+    success: string
+    conflict: string
+    error: string
+    unavailable: string
+    sold: string
+  }
 }
 
 const dictionaries: Record<Locale, Dictionary> = {

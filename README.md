@@ -107,6 +107,9 @@ erDiagram
 
 - `GET /store/catalog` — список позицій (фільтр `?type=engine|gearbox|part`).
 - `GET /store/catalog/:handle` — деталі позиції: атрибути, донор, сумісність.
+- `POST /store/catalog/:handle/reserve` — резервування позиції на 30 хв
+  (атомарно: лише якщо статус `available`; прострочені резерви знімає job
+  `expire-reservations`).
 
 Storefront: `/uk/catalog` (каталог із фільтрами за типом) та `/uk/catalog/:handle`
 (сторінка товару з атрибутами, донором і сумісністю).
