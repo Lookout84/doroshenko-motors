@@ -1,0 +1,6 @@
+node_modules
+.next
+dist
+.medusa
+pnpm-lock.yaml
+LICENSE

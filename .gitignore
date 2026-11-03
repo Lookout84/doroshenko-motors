@@ -147,3 +147,11 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Medusa build output
+.medusa/
+
+# IDE
+.vscode/
+.idea/
+

@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-background: #fafafa;
+  --color-foreground: #171717;
+  --color-brand: #d97706;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
