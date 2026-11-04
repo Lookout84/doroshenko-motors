@@ -128,6 +128,13 @@ export interface Dictionary {
     servicesDescription: string
     cartTitle: string
   }
+  search: {
+    title: string
+    placeholder: string
+    submit: string
+    empty: string
+    results: string
+  }
 }
 
 const dictionaries: Record<Locale, Dictionary> = {

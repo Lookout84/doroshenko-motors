@@ -189,6 +189,21 @@ Admin UI (`src/admin/`, авто-виявлення):
 
 Валідація вхідних даних — Zod (стандарт Medusa); UI — Medusa UI components.
 
+## Пошук (Meilisearch)
+
+Medusa v2 не має офіційного провайдера Meilisearch (лише PostgreSQL і Medusa Search/Cloud),
+тому пошук інтегровано напряму офіційним JS-клієнтом `meilisearch`.
+
+- [search.ts](apps/backend/src/lib/search.ts) — клієнт, документи каталогу
+  (`handle`, `title`, `spec`, `type`, `status`, `inventory_number`, донор, ціна),
+  індексація та пошук.
+- `GET /store/search?q=&type=&limit=` — пошук з фільтром за типом.
+- `pnpm --filter @doroshenko-motors/backend index:search` — індексація каталогу
+  (запускати після `seed` / `import:inventory`).
+- Storefront: поле пошуку в шапці → `/uk/search?q=…`.
+
+Змінні середовища: `MEILISEARCH_HOST`, `MEILISEARCH_API_KEY`.
+
 ## Примітки щодо Medusa v2
 
 - Redis підключено через модуль `workflow-engine-redis` (фонові задачі, workflow,

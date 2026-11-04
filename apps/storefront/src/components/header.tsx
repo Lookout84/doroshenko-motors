@@ -45,6 +45,14 @@ export function Header({ locale, dict }: HeaderProps) {
           </Link>
         </nav>
         <div className="flex items-center gap-6">
+          <form action={`/${locale}/search`} className="hidden md:block">
+            <input
+              type="search"
+              name="q"
+              placeholder={dict.search.placeholder}
+              className="w-44 rounded-md border border-zinc-300 px-3 py-1.5 text-sm"
+            />
+          </form>
           <CartLink locale={locale} label={dict.cart.title} />
           <a
             href={`tel:${dict.header.phone.replace(/\s/g, '')}`}

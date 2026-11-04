@@ -88,6 +88,23 @@ export const getCatalogItem = cache(async (handle: string): Promise<CatalogDetai
   }
 })
 
+export interface SearchItem {
+  handle: string
+  title: string
+  spec: string | null
+  type: CatalogType
+  status: StockStatus
+  inventory_number: string
+  price_uah: number | null
+}
+
+export const searchCatalog = cache(async (q: string, type?: CatalogType): Promise<SearchItem[]> => {
+  const params = new URLSearchParams({ q })
+  if (type) params.set('type', type)
+  const data = await fetchJson<{ items: SearchItem[] }>(`/store/search?${params.toString()}`)
+  return data.items
+})
+
 export interface ServiceDetail {
   id: string
   slug: string
