@@ -169,6 +169,26 @@ Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk
   (внутрішні посилання, корисність сторінки).
 - Базовий домен задається через `NEXT_PUBLIC_SITE_URL` (для production — реальний домен).
 
+## Адмін-панель (склад і замовлення)
+
+Кастомізація вбудованої адмінки Medusa (`/app`) — без окремого фронтенду.
+
+Admin API (`src/api/admin/`, захищені авторизацією адміна):
+
+- `GET /admin/stock-items` — складські позиції з товаром і ціною; фільтри
+  `?status=`, `?type=`, `?q=` (пошук), `?handle=`.
+- `POST /admin/stock-items/:id/status` — зміна статусу
+  (`available`/`reserved`/`sold`); для `reserved` виставляє `reserved_until` (+30 хв).
+- `GET /admin/purchase-orders` — замовлення (новіші перші), `?limit=`/`?offset=`.
+
+Admin UI (`src/admin/`, авто-виявлення):
+
+- Widget на сторінці товару: інвентарний № і статус позиції.
+- Сторінка «Склад» (`/app/stock-items`): таблиця, фільтр за статусом, зміна статусу.
+- Сторінка «Замовлення» (`/app/purchase-orders`): таблиця замовлень із доставкою.
+
+Валідація вхідних даних — Zod (стандарт Medusa); UI — Medusa UI components.
+
 ## Примітки щодо Medusa v2
 
 - Redis підключено через модуль `workflow-engine-redis` (фонові задачі, workflow,
