@@ -135,6 +135,11 @@ export interface Dictionary {
     empty: string
     results: string
   }
+  payment: {
+    title: string
+    resultTitle: string
+    resultNote: string
+  }
 }
 
 const dictionaries: Record<Locale, Dictionary> = {

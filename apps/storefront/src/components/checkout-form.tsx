@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { LiqPayWidget } from '@/components/liqpay-widget'
 import type { Dictionary } from '@/i18n/dictionaries'
 import { useCart } from '@/lib/cart-context'
 import { formatPriceUah } from '@/lib/format'
@@ -9,6 +10,11 @@ import { formatPriceUah } from '@/lib/format'
 interface ShippingOption {
   id: string
   price_uah: number
+}
+
+interface PaymentInit {
+  data: string
+  signature: string
 }
 
 export function CheckoutForm({ dict }: { dict: Dictionary }) {
@@ -23,6 +29,7 @@ export function CheckoutForm({ dict }: { dict: Dictionary }) {
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [payment, setPayment] = useState<PaymentInit | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -64,15 +71,19 @@ export function CheckoutForm({ dict }: { dict: Dictionary }) {
               : { method },
         }),
       })
-      const data = (await response.json()) as { message?: string }
+      const data = (await response.json()) as { message?: string; payment?: PaymentInit }
       if (response.ok) {
-        clear()
-        setMessage(dict.order.success)
-        setName('')
-        setPhone('')
-        setNote('')
-        setCity('')
-        setBranch('')
+        if (data.payment) {
+          setPayment(data.payment)
+        } else {
+          clear()
+          setMessage(dict.order.success)
+          setName('')
+          setPhone('')
+          setNote('')
+          setCity('')
+          setBranch('')
+        }
       } else {
         setError(data.message ?? dict.order.error)
       }
@@ -178,13 +189,33 @@ export function CheckoutForm({ dict }: { dict: Dictionary }) {
         {formatPriceUah(grandTotal)}
       </p>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="rounded-md bg-brand px-6 py-3 text-sm font-semibold text-white disabled:opacity-60"
-      >
-        {loading ? '…' : dict.order.submit}
-      </button>
+      {payment ? (
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold">{dict.payment.title}</h3>
+          <LiqPayWidget
+            data={payment.data}
+            signature={payment.signature}
+            onPaid={() => {
+              clear()
+              setPayment(null)
+              setMessage(dict.order.success)
+              setName('')
+              setPhone('')
+              setNote('')
+              setCity('')
+              setBranch('')
+            }}
+          />
+        </div>
+      ) : (
+        <button
+          type="submit"
+          disabled={loading}
+          className="rounded-md bg-brand px-6 py-3 text-sm font-semibold text-white disabled:opacity-60"
+        >
+          {loading ? '…' : dict.order.submit}
+        </button>
+      )}
 
       {message && <p className="text-sm text-emerald-700">{message}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}

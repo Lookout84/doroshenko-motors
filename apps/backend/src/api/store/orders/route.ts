@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { ContainerRegistrationKeys } from '@medusajs/framework/utils'
 import { getDeliveryPrice, isDeliveryMethod } from '../../../lib/delivery'
+import { createLiqPayPayment, isLiqPayConfigured } from '../../../lib/payments/liqpay'
 import { INVENTORY_MODULE } from '../../../modules/inventory'
 import InventoryModuleService from '../../../modules/inventory/service'
 import { PURCHASE_MODULE } from '../../../modules/purchase'
@@ -135,6 +136,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     delivery_city: deliveryCity,
     delivery_branch: deliveryBranch,
     delivery_cost_uah: deliveryCostUah,
+    payment_status: 'pending',
     items: resolved.map((item) => ({
       handle: item.handle,
       title: item.title,
@@ -142,15 +144,28 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     })) as unknown as Record<string, unknown>,
   })
 
+  // Оплата LiqPay (якщо сконфігуровано ключі)
+  const payment = isLiqPayConfigured()
+    ? createLiqPayPayment({
+        orderId: order.id,
+        amountKopiyky: totalUah,
+        description: `Замовлення ${order.id}`,
+        resultUrl: `${process.env.STORE_URL ?? 'http://localhost:3001'}/uk/order/result?order_id=${order.id}`,
+        serverUrl: `${process.env.MEDUSA_BACKEND_URL ?? 'http://localhost:9000'}/payment/liqpay/callback`,
+      })
+    : null
+
   res.status(201).json({
     order: {
       id: order.id,
       total_uah: order.total_uah,
+      payment_status: order.payment_status,
       delivery_method: order.delivery_method,
       delivery_city: order.delivery_city,
       delivery_branch: order.delivery_branch,
       delivery_cost_uah: order.delivery_cost_uah,
       customer_name: order.customer_name,
     },
+    ...(payment ? { payment } : {}),
   })
 }

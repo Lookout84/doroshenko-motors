@@ -204,6 +204,21 @@ Medusa v2 не має офіційного провайдера Meilisearch (л�
 
 Змінні середовища: `MEILISEARCH_HOST`, `MEILISEARCH_API_KEY`.
 
+## Оплата (LiqPay)
+
+Інтеграція LiqPay через inline-віджет (`checkout.js`) + server-to-server callback.
+
+- [liqpay.ts](apps/backend/src/lib/payments/liqpay.ts) — формування `data`/`signature`
+  (base64-json + `sha1(private_key + data + private_key)`), перевірка підпису callback.
+- `POST /store/orders` — створює замовлення з `payment_status=pending`; якщо ключі
+  LiqPay задані, повертає `payment.data`/`payment.signature` для віджета.
+- `POST /payment/liqpay/callback` — публічний callback: перевірка підпису → `paid`/`failed`.
+- Storefront: віджет у кошику після оформлення, сторінка результату `/uk/order/result`.
+
+Змінні середовища: `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY`, `LIQPAY_SANDBOX=1`
+(тестовий режим), `STORE_URL` (для `result_url`). Без ключів оплата вимкнена —
+замовлення оформляється без віджета.
+
 ## Примітки щодо Medusa v2
 
 - Redis підключено через модуль `workflow-engine-redis` (фонові задачі, workflow,

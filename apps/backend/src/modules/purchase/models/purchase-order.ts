@@ -14,4 +14,9 @@ export const PurchaseOrder = model.define('purchase_order', {
   delivery_city: model.text().nullable(),
   delivery_branch: model.text().nullable(),
   delivery_cost_uah: model.number().default(0),
+  // Оплата
+  payment_status: model.enum(['pending', 'paid', 'failed']).default('pending'),
+  payment_provider: model.text().nullable(),
+  payment_reference: model.text().nullable(),
+  paid_at: model.dateTime().nullable(),
 })
