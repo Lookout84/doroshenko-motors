@@ -35,12 +35,32 @@ function formatPrice(amountKopiyky: number | null): string {
   return `${(amountKopiyky / 100).toLocaleString('uk-UA')} грн`
 }
 
+// Завантаження CSV через адмін-сесію (fetch з cookie) → blob → download.
+async function downloadCsv(url: string, fallbackName: string): Promise<void> {
+  const response = await fetch(url, { credentials: 'include' })
+  if (!response.ok) {
+    throw new Error(`Експорт недоступний (${response.status})`)
+  }
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const match = /filename="([^"]+)"/.exec(disposition)
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = match?.[1] ?? fallbackName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
+}
+
 const StockItemsPage = () => {
   const [items, setItems] = useState<StockItem[]>([])
   const [filter, setFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [reindexing, setReindexing] = useState(false)
   const [reindexMessage, setReindexMessage] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const fetchItems = useCallback(async (statusFilter: string) => {
     setLoading(true)
@@ -91,11 +111,26 @@ const StockItemsPage = () => {
     }
   }
 
+  async function exportCsv() {
+    setExporting(true)
+    setReindexMessage(null)
+    try {
+      await downloadCsv('/admin/stock-items/export', 'stock-items.csv')
+    } catch (error) {
+      setReindexMessage((error as Error).message)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <Container className="p-0">
       <div className="flex items-center justify-between gap-4 px-6 py-4">
         <Heading level="h2">Склад</Heading>
         <div className="flex items-center gap-3">
+          <Button variant="secondary" size="small" onClick={exportCsv} disabled={exporting}>
+            {exporting ? 'Експорт…' : 'Експорт CSV'}
+          </Button>
           <Button variant="secondary" size="small" onClick={reindexSearch} disabled={reindexing}>
             {reindexing ? 'Індексація…' : 'Переіндексувати пошук'}
           </Button>

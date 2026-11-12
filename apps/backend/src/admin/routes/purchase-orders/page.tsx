@@ -1,5 +1,5 @@
 import { defineRouteConfig } from '@medusajs/admin-sdk'
-import { Badge, Container, Heading, Table, Text } from '@medusajs/ui'
+import { Badge, Button, Container, Heading, Table, Text } from '@medusajs/ui'
 import { useCallback, useEffect, useState } from 'react'
 
 interface OrderItem {
@@ -48,10 +48,31 @@ function formatPrice(amountKopiyky: number): string {
   return `${(amountKopiyky / 100).toLocaleString('uk-UA')} грн`
 }
 
+// Завантаження CSV через адмін-сесію (fetch з cookie) → blob → download.
+async function downloadCsv(url: string, fallbackName: string): Promise<void> {
+  const response = await fetch(url, { credentials: 'include' })
+  if (!response.ok) {
+    throw new Error(`Експорт недоступний (${response.status})`)
+  }
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const match = /filename="([^"]+)"/.exec(disposition)
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = match?.[1] ?? fallbackName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
+}
+
 const PurchaseOrdersPage = () => {
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
   const [filter, setFilter] = useState('')
   const [loading, setLoading] = useState(true)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   const fetchOrders = useCallback(async (paymentFilter: string) => {
     setLoading(true)
@@ -71,24 +92,47 @@ const PurchaseOrdersPage = () => {
     fetchOrders('')
   }, [fetchOrders])
 
+  async function exportCsv() {
+    setExporting(true)
+    setExportError(null)
+    try {
+      await downloadCsv('/admin/purchase-orders/export', 'purchase-orders.csv')
+    } catch (error) {
+      setExportError((error as Error).message)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <Container className="p-0">
       <div className="flex items-center justify-between gap-4 px-6 py-4">
         <Heading level="h2">Замовлення</Heading>
-        <select
-          value={filter}
-          onChange={(event) => {
-            setFilter(event.target.value)
-            fetchOrders(event.target.value)
-          }}
-          className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
-        >
-          <option value="">Всі оплати</option>
-          <option value="pending">Очікує оплати</option>
-          <option value="paid">Оплачено</option>
-          <option value="failed">Не оплачено</option>
-        </select>
+        <div className="flex items-center gap-3">
+          <Button variant="secondary" size="small" onClick={exportCsv} disabled={exporting}>
+            {exporting ? 'Експорт…' : 'Експорт CSV'}
+          </Button>
+          <select
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value)
+              fetchOrders(event.target.value)
+            }}
+            className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
+          >
+            <option value="">Всі оплати</option>
+            <option value="pending">Очікує оплати</option>
+            <option value="paid">Оплачено</option>
+            <option value="failed">Не оплачено</option>
+          </select>
+        </div>
       </div>
+
+      {exportError && (
+        <Text size="small" className="px-6 pb-3 text-ui-fg-error">
+          {exportError}
+        </Text>
+      )}
 
       {loading ? (
         <Text className="px-6 py-4">Завантаження…</Text>
