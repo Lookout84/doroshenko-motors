@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { kopiykyToHryvnia, toCsv, type CsvCell } from '../../../../lib/csv'
+import { buildXlsx, XLSX_CONTENT_TYPE } from '../../../../lib/xlsx'
 import { PURCHASE_MODULE } from '../../../../modules/purchase'
 import PurchaseModuleService from '../../../../modules/purchase/service'
 
@@ -9,7 +10,7 @@ interface OrderItemSnapshot {
   price_uah: number
 }
 
-const HEADER: CsvCell[] = [
+const HEADER: string[] = [
   'created_at',
   'order_id',
   'customer_name',
@@ -27,7 +28,13 @@ const HEADER: CsvCell[] = [
   'note',
 ]
 
-// Експорт замовлень. Суми — у гривнях; items — назви позицій через ';'.
+function asFormat(value: unknown): 'csv' | 'xlsx' {
+  const raw = Array.isArray(value) ? value[0] : value
+  return raw === 'csv' ? 'csv' : 'xlsx'
+}
+
+// Експорт замовлень: за замовчуванням .xlsx, `?format=csv` — CSV.
+// Суми в гривнях; позиції через ';'.
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const purchaseService = req.scope.resolve(PURCHASE_MODULE) as PurchaseModuleService
 
@@ -36,7 +43,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     { take: 1000, order: { created_at: 'DESC' } }
   )
 
-  const rows: CsvCell[][] = [HEADER]
+  const rows: CsvCell[][] = []
   for (const order of orders) {
     const items = Array.isArray(order.items) ? (order.items as OrderItemSnapshot[]) : []
 
@@ -60,7 +67,24 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const date = new Date().toISOString().slice(0, 10)
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8')
-  res.setHeader('Content-Disposition', `attachment; filename="purchase-orders-${date}.csv"`)
-  res.send(toCsv(rows))
+
+  if (asFormat(req.query.format) === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="purchase-orders-${date}.csv"`)
+    res.send(toCsv([HEADER, ...rows]))
+    return
+  }
+
+  const buffer = await buildXlsx({
+    name: 'Замовлення',
+    columns: HEADER.map((header) => ({
+      header,
+      width: header === 'items' || header === 'note' ? 40 : 18,
+    })),
+    rows,
+  })
+
+  res.setHeader('Content-Type', XLSX_CONTENT_TYPE)
+  res.setHeader('Content-Disposition', `attachment; filename="purchase-orders-${date}.xlsx"`)
+  res.send(buffer)
 }

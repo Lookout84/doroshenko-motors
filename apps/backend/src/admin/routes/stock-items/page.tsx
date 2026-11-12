@@ -6,6 +6,7 @@ interface StockItem {
   id: string
   inventory_number: string
   status: 'available' | 'reserved' | 'sold'
+  reserved_until: string | null
   type: 'engine' | 'gearbox' | 'part'
   price_uah: number | null
   product_handle: string
@@ -35,8 +36,30 @@ function formatPrice(amountKopiyky: number | null): string {
   return `${(amountKopiyky / 100).toLocaleString('uk-UA')} грн`
 }
 
-// Завантаження CSV через адмін-сесію (fetch з cookie) → blob → download.
-async function downloadCsv(url: string, fallbackName: string): Promise<void> {
+// Скільки часу лишилось до кінця резерву (для статусу reserved).
+function formatReservation(
+  reservedUntil: string | null
+): { text: string; expired: boolean } | null {
+  if (!reservedUntil) {
+    return null
+  }
+  const end = new Date(reservedUntil)
+  const minutesLeft = Math.round((end.getTime() - Date.now()) / 60000)
+  const formatted = end.toLocaleString('uk-UA', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+  if (minutesLeft <= 0) {
+    return { text: `${formatted} (сплив)`, expired: true }
+  }
+  return { text: `${formatted} · ${minutesLeft} хв`, expired: false }
+}
+
+// Завантаження файлу експорту через адмін-сесію (fetch з cookie) → blob → download.
+async function downloadFile(url: string, fallbackName: string): Promise<void> {
   const response = await fetch(url, { credentials: 'include' })
   if (!response.ok) {
     throw new Error(`Експорт недоступний (${response.status})`)
@@ -111,11 +134,12 @@ const StockItemsPage = () => {
     }
   }
 
-  async function exportCsv() {
+  async function exportFile(format: 'xlsx' | 'csv') {
     setExporting(true)
     setReindexMessage(null)
     try {
-      await downloadCsv('/admin/stock-items/export', 'stock-items.csv')
+      const fallback = format === 'csv' ? 'stock-items.csv' : 'stock-items.xlsx'
+      await downloadFile(`/admin/stock-items/export?format=${format}`, fallback)
     } catch (error) {
       setReindexMessage((error as Error).message)
     } finally {
@@ -128,8 +152,21 @@ const StockItemsPage = () => {
       <div className="flex items-center justify-between gap-4 px-6 py-4">
         <Heading level="h2">Склад</Heading>
         <div className="flex items-center gap-3">
-          <Button variant="secondary" size="small" onClick={exportCsv} disabled={exporting}>
-            {exporting ? 'Експорт…' : 'Експорт CSV'}
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => exportFile('xlsx')}
+            disabled={exporting}
+          >
+            {exporting ? 'Експорт…' : 'Експорт Excel'}
+          </Button>
+          <Button
+            variant="transparent"
+            size="small"
+            onClick={() => exportFile('csv')}
+            disabled={exporting}
+          >
+            CSV
           </Button>
           <Button variant="secondary" size="small" onClick={reindexSearch} disabled={reindexing}>
             {reindexing ? 'Індексація…' : 'Переіндексувати пошук'}
@@ -167,34 +204,51 @@ const StockItemsPage = () => {
               <Table.HeaderCell>Тип</Table.HeaderCell>
               <Table.HeaderCell>Ціна</Table.HeaderCell>
               <Table.HeaderCell>Статус</Table.HeaderCell>
+              <Table.HeaderCell>Резерв до</Table.HeaderCell>
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {items.map((item) => (
-              <Table.Row key={item.id}>
-                <Table.Cell>{item.inventory_number}</Table.Cell>
-                <Table.Cell>
-                  {item.product_title}
-                  <Text size="small">{item.product_handle}</Text>
-                </Table.Cell>
-                <Table.Cell>{TYPE_LABEL[item.type] ?? item.type}</Table.Cell>
-                <Table.Cell>{formatPrice(item.price_uah)}</Table.Cell>
-                <Table.Cell>
-                  <Badge color={STATUS_COLOR[item.status] ?? 'grey'}>
-                    {STATUS_LABEL[item.status] ?? item.status}
-                  </Badge>
-                  <select
-                    value={item.status}
-                    onChange={(event) => changeStatus(item.id, event.target.value)}
-                    className="mt-1 block rounded-md border border-zinc-300 px-2 py-1 text-sm"
-                  >
-                    <option value="available">В наявності</option>
-                    <option value="reserved">Зарезервовано</option>
-                    <option value="sold">Продано</option>
-                  </select>
-                </Table.Cell>
-              </Table.Row>
-            ))}
+            {items.map((item) => {
+              const reservation =
+                item.status === 'reserved' ? formatReservation(item.reserved_until) : null
+
+              return (
+                <Table.Row key={item.id}>
+                  <Table.Cell>{item.inventory_number}</Table.Cell>
+                  <Table.Cell>
+                    {item.product_title}
+                    <Text size="small">{item.product_handle}</Text>
+                  </Table.Cell>
+                  <Table.Cell>{TYPE_LABEL[item.type] ?? item.type}</Table.Cell>
+                  <Table.Cell>{formatPrice(item.price_uah)}</Table.Cell>
+                  <Table.Cell>
+                    <Badge color={STATUS_COLOR[item.status] ?? 'grey'}>
+                      {STATUS_LABEL[item.status] ?? item.status}
+                    </Badge>
+                    <select
+                      value={item.status}
+                      onChange={(event) => changeStatus(item.id, event.target.value)}
+                      className="mt-1 block rounded-md border border-zinc-300 px-2 py-1 text-sm"
+                    >
+                      <option value="available">В наявності</option>
+                      <option value="reserved">Зарезервовано</option>
+                      <option value="sold">Продано</option>
+                    </select>
+                  </Table.Cell>
+                  <Table.Cell>
+                    {reservation ? (
+                      <Text size="small" className={reservation.expired ? 'text-ui-fg-error' : ''}>
+                        {reservation.text}
+                      </Text>
+                    ) : (
+                      <Text size="small" className="text-ui-fg-muted">
+                        —
+                      </Text>
+                    )}
+                  </Table.Cell>
+                </Table.Row>
+              )
+            })}
           </Table.Body>
         </Table>
       )}

@@ -48,8 +48,8 @@ function formatPrice(amountKopiyky: number): string {
   return `${(amountKopiyky / 100).toLocaleString('uk-UA')} грн`
 }
 
-// Завантаження CSV через адмін-сесію (fetch з cookie) → blob → download.
-async function downloadCsv(url: string, fallbackName: string): Promise<void> {
+// Завантаження файлу експорту через адмін-сесію (fetch з cookie) → blob → download.
+async function downloadFile(url: string, fallbackName: string): Promise<void> {
   const response = await fetch(url, { credentials: 'include' })
   if (!response.ok) {
     throw new Error(`Експорт недоступний (${response.status})`)
@@ -92,11 +92,12 @@ const PurchaseOrdersPage = () => {
     fetchOrders('')
   }, [fetchOrders])
 
-  async function exportCsv() {
+  async function exportFile(format: 'xlsx' | 'csv') {
     setExporting(true)
     setExportError(null)
     try {
-      await downloadCsv('/admin/purchase-orders/export', 'purchase-orders.csv')
+      const fallback = format === 'csv' ? 'purchase-orders.csv' : 'purchase-orders.xlsx'
+      await downloadFile(`/admin/purchase-orders/export?format=${format}`, fallback)
     } catch (error) {
       setExportError((error as Error).message)
     } finally {
@@ -109,8 +110,21 @@ const PurchaseOrdersPage = () => {
       <div className="flex items-center justify-between gap-4 px-6 py-4">
         <Heading level="h2">Замовлення</Heading>
         <div className="flex items-center gap-3">
-          <Button variant="secondary" size="small" onClick={exportCsv} disabled={exporting}>
-            {exporting ? 'Експорт…' : 'Експорт CSV'}
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => exportFile('xlsx')}
+            disabled={exporting}
+          >
+            {exporting ? 'Експорт…' : 'Експорт Excel'}
+          </Button>
+          <Button
+            variant="transparent"
+            size="small"
+            onClick={() => exportFile('csv')}
+            disabled={exporting}
+          >
+            CSV
           </Button>
           <select
             value={filter}

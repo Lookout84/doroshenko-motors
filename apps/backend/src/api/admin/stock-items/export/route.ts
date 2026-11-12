@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { ContainerRegistrationKeys } from '@medusajs/framework/utils'
 import { kopiykyToHryvnia, toCsv, type CsvCell } from '../../../../lib/csv'
+import { buildXlsx, XLSX_CONTENT_TYPE } from '../../../../lib/xlsx'
 
 interface RawPrice {
   amount: number
@@ -45,7 +46,7 @@ interface RawStockItem {
   }
 }
 
-const HEADER: CsvCell[] = [
+const HEADER: string[] = [
   'inventory_number',
   'type',
   'title',
@@ -77,8 +78,13 @@ function extractUahPrice(variants?: RawVariant[]): number | null {
   return price ? price.amount : null
 }
 
-// Експорт складу. Колонки сумісні з імпортом (price_uah у гривнях),
-// плюс службові status / reserved_until для звірки.
+function asFormat(value: unknown): 'csv' | 'xlsx' {
+  const raw = Array.isArray(value) ? value[0] : value
+  return raw === 'csv' ? 'csv' : 'xlsx'
+}
+
+// Експорт складу: за замовчуванням .xlsx, `?format=csv` — CSV (round-trip з імпортом).
+// Ціна в гривнях, сумісність через ';', плюс службові status / reserved_until.
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
 
@@ -97,7 +103,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const items = result.data as unknown as RawStockItem[]
   items.sort((a, b) => a.inventory_number.localeCompare(b.inventory_number))
 
-  const rows: CsvCell[][] = [HEADER]
+  const rows: CsvCell[][] = []
   for (const item of items) {
     const compatCodes = (item.product.vehicle_modifications ?? [])
       .map((modification) => modification.engine_code)
@@ -133,7 +139,21 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const date = new Date().toISOString().slice(0, 10)
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8')
-  res.setHeader('Content-Disposition', `attachment; filename="stock-items-${date}.csv"`)
-  res.send(toCsv(rows))
+
+  if (asFormat(req.query.format) === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="stock-items-${date}.csv"`)
+    res.send(toCsv([HEADER, ...rows]))
+    return
+  }
+
+  const buffer = await buildXlsx({
+    name: 'Склад',
+    columns: HEADER.map((header) => ({ header })),
+    rows,
+  })
+
+  res.setHeader('Content-Type', XLSX_CONTENT_TYPE)
+  res.setHeader('Content-Disposition', `attachment; filename="stock-items-${date}.xlsx"`)
+  res.send(buffer)
 }
