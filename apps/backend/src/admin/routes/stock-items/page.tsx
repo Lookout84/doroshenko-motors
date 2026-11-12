@@ -1,5 +1,5 @@
 import { defineRouteConfig } from '@medusajs/admin-sdk'
-import { Badge, Container, Heading, Table, Text } from '@medusajs/ui'
+import { Badge, Button, Container, Heading, Table, Text } from '@medusajs/ui'
 import { useCallback, useEffect, useState } from 'react'
 
 interface StockItem {
@@ -39,6 +39,8 @@ const StockItemsPage = () => {
   const [items, setItems] = useState<StockItem[]>([])
   const [filter, setFilter] = useState('')
   const [loading, setLoading] = useState(true)
+  const [reindexing, setReindexing] = useState(false)
+  const [reindexMessage, setReindexMessage] = useState<string | null>(null)
 
   const fetchItems = useCallback(async (statusFilter: string) => {
     setLoading(true)
@@ -68,24 +70,56 @@ const StockItemsPage = () => {
     await fetchItems(filter)
   }
 
+  async function reindexSearch() {
+    setReindexing(true)
+    setReindexMessage(null)
+    try {
+      const response = await fetch('/admin/search/reindex', {
+        method: 'POST',
+        credentials: 'include',
+      })
+      const body = (await response.json()) as { indexed?: number; message?: string }
+      if (response.ok) {
+        setReindexMessage(`Проіндексовано позицій: ${body.indexed ?? 0}`)
+      } else {
+        setReindexMessage(body.message ?? 'Помилка переіндексації')
+      }
+    } catch {
+      setReindexMessage('Помилка переіндексації')
+    } finally {
+      setReindexing(false)
+    }
+  }
+
   return (
     <Container className="p-0">
-      <div className="flex items-center justify-between px-6 py-4">
+      <div className="flex items-center justify-between gap-4 px-6 py-4">
         <Heading level="h2">Склад</Heading>
-        <select
-          value={filter}
-          onChange={(event) => {
-            setFilter(event.target.value)
-            fetchItems(event.target.value)
-          }}
-          className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
-        >
-          <option value="">Всі статуси</option>
-          <option value="available">В наявності</option>
-          <option value="reserved">Зарезервовано</option>
-          <option value="sold">Продано</option>
-        </select>
+        <div className="flex items-center gap-3">
+          <Button variant="secondary" size="small" onClick={reindexSearch} disabled={reindexing}>
+            {reindexing ? 'Індексація…' : 'Переіндексувати пошук'}
+          </Button>
+          <select
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value)
+              fetchItems(event.target.value)
+            }}
+            className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
+          >
+            <option value="">Всі статуси</option>
+            <option value="available">В наявності</option>
+            <option value="reserved">Зарезервовано</option>
+            <option value="sold">Продано</option>
+          </select>
+        </div>
       </div>
+
+      {reindexMessage && (
+        <Text size="small" className="px-6 pb-3">
+          {reindexMessage}
+        </Text>
+      )}
 
       {loading ? (
         <Text className="px-6 py-4">Завантаження…</Text>

@@ -200,6 +200,9 @@ Medusa v2 не має офіційного провайдера Meilisearch (л�
 - `GET /store/search?q=&type=&limit=` — пошук з фільтром за типом.
 - `pnpm --filter @doroshenko-motors/backend index:search` — індексація каталогу
   (запускати після `seed` / `import:inventory`).
+- Автоматична переіндексація: scheduled job `reindex-search` кожні 5 хв
+  (`src/jobs/reindex-search.ts`) + кнопка «Переіндексувати пошук» на сторінці
+  «Склад» в адмінці (`POST /admin/search/reindex`).
 - Storefront: поле пошуку в шапці → `/uk/search?q=…`.
 
 Змінні середовища: `MEILISEARCH_HOST`, `MEILISEARCH_API_KEY`.
