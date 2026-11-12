@@ -179,7 +179,8 @@ Admin API (`src/api/admin/`, захищені авторизацією адмі�
   `?status=`, `?type=`, `?q=` (пошук), `?handle=`.
 - `POST /admin/stock-items/:id/status` — зміна статусу
   (`available`/`reserved`/`sold`); для `reserved` виставляє `reserved_until` (+30 хв).
-- `GET /admin/purchase-orders` — замовлення (новіші перші), `?limit=`/`?offset=`.
+- `GET /admin/purchase-orders` — замовлення (новіші перші), `?limit=`/`?offset=`,
+  фільтр `?payment_status=pending|paid|failed`.
 - `POST /admin/stock-items/import` — імпорт складу з CSV (тіло `{ csv }`); наявні
   інвентарні номери пропускаються, помилки валідації повертаються з номером рядка.
 
@@ -190,7 +191,8 @@ Admin UI (`src/admin/`, авто-виявлення):
   кнопка «Переіндексувати пошук».
 - Сторінка «Імпорт складу» (`/app/stock-import`): завантаження CSV-файлу або
   вставлення тексту, звіт про імпортовані та пропущені позиції.
-- Сторінка «Замовлення» (`/app/purchase-orders`): таблиця замовлень із доставкою.
+- Сторінка «Замовлення» (`/app/purchase-orders`): таблиця замовлень із доставкою,
+  статусом оплати (badge + провайдер/номер платежу + дата), фільтром за статусом оплати.
 
 Формат CSV описано в [inventory-import.ts](apps/backend/src/lib/inventory-import.ts)
 (спільна логіка для адмінки та CLI `import:inventory`).

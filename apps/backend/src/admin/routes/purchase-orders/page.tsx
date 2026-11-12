@@ -1,12 +1,14 @@
 import { defineRouteConfig } from '@medusajs/admin-sdk'
 import { Badge, Container, Heading, Table, Text } from '@medusajs/ui'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 interface OrderItem {
   handle: string
   title: string
   price_uah: number
 }
+
+type PaymentStatus = 'pending' | 'paid' | 'failed'
 
 interface PurchaseOrder {
   id: string
@@ -18,8 +20,28 @@ interface PurchaseOrder {
   delivery_city: string | null
   delivery_branch: string | null
   delivery_cost_uah: number
+  payment_status: PaymentStatus
+  payment_provider: string | null
+  payment_reference: string | null
+  paid_at: string | null
   items: OrderItem[]
   created_at: string
+}
+
+const PAYMENT_LABEL: Record<PaymentStatus, string> = {
+  pending: 'Очікує оплати',
+  paid: 'Оплачено',
+  failed: 'Не оплачено',
+}
+
+const PAYMENT_COLOR: Record<PaymentStatus, 'green' | 'orange' | 'red'> = {
+  pending: 'orange',
+  paid: 'green',
+  failed: 'red',
+}
+
+const PROVIDER_LABEL: Record<string, string> = {
+  liqpay: 'LiqPay',
 }
 
 function formatPrice(amountKopiyky: number): string {
@@ -28,30 +50,44 @@ function formatPrice(amountKopiyky: number): string {
 
 const PurchaseOrdersPage = () => {
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
+  const [filter, setFilter] = useState('')
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    let cancelled = false
-    fetch('/admin/purchase-orders', { credentials: 'include' })
-      .then((response) => response.json())
-      .then((body: { orders: PurchaseOrder[] }) => {
-        if (!cancelled) setOrders(body.orders ?? [])
-      })
-      .catch(() => {
-        if (!cancelled) setOrders([])
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
+  const fetchOrders = useCallback(async (paymentFilter: string) => {
+    setLoading(true)
+    const query = paymentFilter ? `?payment_status=${paymentFilter}` : ''
+    try {
+      const response = await fetch(`/admin/purchase-orders${query}`, { credentials: 'include' })
+      const body = (await response.json()) as { orders: PurchaseOrder[] }
+      setOrders(body.orders ?? [])
+    } catch {
+      setOrders([])
+    } finally {
+      setLoading(false)
     }
   }, [])
 
+  useEffect(() => {
+    fetchOrders('')
+  }, [fetchOrders])
+
   return (
     <Container className="p-0">
-      <div className="px-6 py-4">
+      <div className="flex items-center justify-between gap-4 px-6 py-4">
         <Heading level="h2">Замовлення</Heading>
+        <select
+          value={filter}
+          onChange={(event) => {
+            setFilter(event.target.value)
+            fetchOrders(event.target.value)
+          }}
+          className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
+        >
+          <option value="">Всі оплати</option>
+          <option value="pending">Очікує оплати</option>
+          <option value="paid">Оплачено</option>
+          <option value="failed">Не оплачено</option>
+        </select>
       </div>
 
       {loading ? (
@@ -64,6 +100,7 @@ const PurchaseOrdersPage = () => {
               <Table.HeaderCell>Клієнт</Table.HeaderCell>
               <Table.HeaderCell>Позиції</Table.HeaderCell>
               <Table.HeaderCell>Доставка</Table.HeaderCell>
+              <Table.HeaderCell>Оплата</Table.HeaderCell>
               <Table.HeaderCell>Сума</Table.HeaderCell>
             </Table.Row>
           </Table.Header>
@@ -80,6 +117,20 @@ const PurchaseOrdersPage = () => {
                   {order.delivery_method === 'pickup'
                     ? 'Самовивіз'
                     : `Нова пошта ${order.delivery_city ?? ''} ${order.delivery_branch ?? ''}`}
+                </Table.Cell>
+                <Table.Cell>
+                  <Badge color={PAYMENT_COLOR[order.payment_status] ?? 'grey'}>
+                    {PAYMENT_LABEL[order.payment_status] ?? order.payment_status}
+                  </Badge>
+                  {order.payment_provider && (
+                    <Text size="small">
+                      {PROVIDER_LABEL[order.payment_provider] ?? order.payment_provider}
+                      {order.payment_reference ? ` · ${order.payment_reference}` : ''}
+                    </Text>
+                  )}
+                  {order.paid_at && (
+                    <Text size="small">{new Date(order.paid_at).toLocaleString('uk-UA')}</Text>
+                  )}
                 </Table.Cell>
                 <Table.Cell>{formatPrice(order.total_uah)}</Table.Cell>
               </Table.Row>

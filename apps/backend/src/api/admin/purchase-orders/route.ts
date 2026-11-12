@@ -13,22 +13,25 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const parsed = AdminPurchaseOrdersQuery.safeParse({
     limit: asString(req.query.limit),
     offset: asString(req.query.offset),
+    payment_status: asString(req.query.payment_status),
   })
 
   if (!parsed.success) {
-    res.status(400).json({ message: 'Невірні параметри пагінації' })
+    res.status(400).json({ message: 'Невірні параметри фільтрації' })
     return
   }
 
   const take = parsed.data.limit ?? 50
   const skip = parsed.data.offset ?? 0
+  const filters = parsed.data.payment_status ? { payment_status: parsed.data.payment_status } : {}
 
   const purchaseService = req.scope.resolve(PURCHASE_MODULE) as PurchaseModuleService
 
-  const [orders, count] = await purchaseService.listAndCountPurchaseOrders(
-    {},
-    { take, skip, order: { created_at: 'DESC' } }
-  )
+  const [orders, count] = await purchaseService.listAndCountPurchaseOrders(filters, {
+    take,
+    skip,
+    order: { created_at: 'DESC' },
+  })
 
   res.json({ orders, count })
 }
