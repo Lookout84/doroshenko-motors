@@ -1,29 +1,47 @@
 import type { Metadata } from 'next'
+import { Inter, Oswald } from 'next/font/google'
 import './globals.css'
 import { SITE_URL } from '@/lib/site'
+
+const inter = Inter({
+  subsets: ['latin', 'cyrillic'],
+  weight: ['400', '500', '600'],
+  variable: '--font-inter',
+  display: 'swap',
+})
+
+// Дисплейний шрифт (заголовки, ціни, логотип). Barlow Condensed немає кирилиці,
+// тому використовуємо Oswald — вузьке готичне накреслення з повною підтримкою
+// латиниці й кирилиці в одному файлі.
+const oswald = Oswald({
+  subsets: ['latin', 'cyrillic'],
+  weight: ['600', '700'],
+  variable: '--font-display-face',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Doroshenko Motors — б/у автозапчастини',
-    template: '%s — Doroshenko Motors',
+    default: 'Doroshenko Motors — контрактні двигуни та КПП',
+    template: '%s | Doroshenko Motors',
   },
   description:
-    'Двигуни, коробки передач та інші б/у автозапчастини в Україні. Заміна двигуна під ключ.',
+    'Контрактні б/в двигуни та коробки передач з Європи: відео запуску, VIN донора, гарантія. Заміна двигуна під ключ.',
   openGraph: {
     type: 'website',
     locale: 'uk_UA',
     siteName: 'Doroshenko Motors',
-    title: 'Doroshenko Motors — б/у автозапчастини',
+    title: 'Doroshenko Motors — контрактні двигуни та КПП',
     description:
-      'Двигуни, коробки передач та інші б/у автозапчастини в Україні. Заміна двигуна під ключ.',
+      'Контрактні б/в двигуни та коробки передач з Європи: відео запуску, VIN донора, гарантія. Заміна двигуна під ключ.',
   },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="uk" className="h-full">
-      <body className="flex min-h-full flex-col">{children}</body>
+    <html lang="uk" className={`${inter.variable} ${oswald.variable}`}>
+      <body className="min-h-dvh antialiased">{children}</body>
     </html>
   )
 }

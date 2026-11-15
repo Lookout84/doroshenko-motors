@@ -1,0 +1,210 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useId, useState } from 'react'
+import { uk } from '@/i18n/uk'
+import { cn } from '@/lib/cn'
+import { engineOptions, vehicleMakes, vehicleYears } from '@/lib/data/vehicles'
+
+type FinderTab = 'car' | 'vin' | 'code'
+
+const TABS: Array<{ id: FinderTab; label: string }> = [
+  { id: 'car', label: uk.home.finder.tabs.car },
+  { id: 'vin', label: uk.home.finder.tabs.vin },
+  { id: 'code', label: uk.home.finder.tabs.code },
+]
+
+const FIELD =
+  'mt-1 h-12 w-full rounded-btn border border-field-border bg-card px-3 text-[15px] text-ink'
+const LABEL = 'block text-[13px] text-muted'
+
+/** Форма підбору двигуна у hero: вкладки «За авто / За VIN / За кодом». */
+export function EngineFinderForm() {
+  const router = useRouter()
+  const baseId = useId()
+  const [tab, setTab] = useState<FinderTab>('car')
+  const [make, setMake] = useState('')
+  const [model, setModel] = useState('')
+  const [year, setYear] = useState('')
+  const [engine, setEngine] = useState('')
+  const [vin, setVin] = useState('')
+  const [code, setCode] = useState('')
+
+  const models = vehicleMakes.find((item) => item.slug === make)?.models ?? []
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const params = new URLSearchParams()
+    if (tab === 'car') {
+      if (make) params.set('make', make)
+      if (model) params.set('model', model)
+      if (year) params.set('year', year)
+      if (engine) params.set('engine', engine)
+    } else if (tab === 'vin' && vin.trim()) {
+      params.set('vin', vin.trim())
+    } else if (tab === 'code' && code.trim()) {
+      params.set('code', code.trim())
+    }
+    router.push(params.size > 0 ? `/dviguny?${params.toString()}` : '/dviguny')
+  }
+
+  return (
+    <div className="rounded-panel bg-card p-6 md:p-8">
+      <div role="tablist" aria-label={uk.home.finder.title} className="flex gap-2">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`${baseId}-tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`${baseId}-panel`}
+            onClick={() => setTab(item.id)}
+            className={cn(
+              'min-h-11 flex-1 rounded-btn border px-3 text-[13px] font-semibold transition-colors',
+              tab === item.id
+                ? 'border-ink bg-ink text-white'
+                : 'border-field-border bg-card text-ink hover:border-ink'
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <h2 className="mt-6 text-[32px] leading-none text-ink">{uk.home.finder.title}</h2>
+
+      <form
+        id={`${baseId}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${baseId}-tab-${tab}`}
+        onSubmit={handleSubmit}
+        className="mt-5"
+      >
+        {tab === 'car' && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={`${baseId}-make`} className={LABEL}>
+                {uk.home.finder.fields.make}
+              </label>
+              <select
+                id={`${baseId}-make`}
+                className={FIELD}
+                value={make}
+                onChange={(event) => {
+                  setMake(event.target.value)
+                  setModel('')
+                }}
+              >
+                <option value="">{uk.home.finder.placeholders.make}</option>
+                {vehicleMakes.map((item) => (
+                  <option key={item.slug} value={item.slug}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor={`${baseId}-model`} className={LABEL}>
+                {uk.home.finder.fields.model}
+              </label>
+              <select
+                id={`${baseId}-model`}
+                className={FIELD}
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                disabled={models.length === 0}
+              >
+                <option value="">{uk.home.finder.placeholders.model}</option>
+                {models.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor={`${baseId}-year`} className={LABEL}>
+                {uk.home.finder.fields.year}
+              </label>
+              <select
+                id={`${baseId}-year`}
+                className={FIELD}
+                value={year}
+                onChange={(event) => setYear(event.target.value)}
+              >
+                <option value="">{uk.home.finder.placeholders.year}</option>
+                {vehicleYears.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor={`${baseId}-engine`} className={LABEL}>
+                {uk.home.finder.fields.engine}
+              </label>
+              <select
+                id={`${baseId}-engine`}
+                className={FIELD}
+                value={engine}
+                onChange={(event) => setEngine(event.target.value)}
+              >
+                <option value="">{uk.home.finder.placeholders.engine}</option>
+                {engineOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {tab === 'vin' && (
+          <div>
+            <label htmlFor={`${baseId}-vin`} className={LABEL}>
+              {uk.home.finder.fields.vin}
+            </label>
+            <input
+              id={`${baseId}-vin`}
+              className={FIELD}
+              value={vin}
+              onChange={(event) => setVin(event.target.value)}
+              placeholder={uk.home.finder.placeholders.vin}
+              maxLength={17}
+            />
+          </div>
+        )}
+
+        {tab === 'code' && (
+          <div>
+            <label htmlFor={`${baseId}-code`} className={LABEL}>
+              {uk.home.finder.fields.code}
+            </label>
+            <input
+              id={`${baseId}-code`}
+              className={FIELD}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder={uk.home.finder.placeholders.code}
+            />
+          </div>
+        )}
+
+        <button
+          type="submit"
+          className="mt-5 min-h-[52px] w-full rounded-btn bg-accent px-6 text-[15px] font-semibold text-ink transition-colors hover:bg-[#ff6f3c]"
+        >
+          {uk.home.finder.submit}
+        </button>
+
+        <p className="mt-3 text-[13px] text-muted">{uk.home.finder.hint}</p>
+      </form>
+    </div>
+  )
+}
