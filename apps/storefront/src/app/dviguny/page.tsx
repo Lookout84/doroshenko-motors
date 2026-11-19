@@ -1,15 +1,98 @@
+import type { Metadata } from 'next'
+import { FilterChips } from '@/components/catalog/filter-chips'
+import { FilterSheet } from '@/components/catalog/filter-sheet'
+import { FilterSidebar } from '@/components/catalog/filter-sidebar'
+import { Pagination } from '@/components/catalog/pagination'
+import { ProductCard } from '@/components/catalog/product-card'
+import { SortSelect } from '@/components/catalog/sort-select'
 import { PageShell } from '@/components/layout/page-shell'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Container } from '@/components/ui/container'
 import { uk } from '@/i18n/uk'
+import { filterProducts } from '@/lib/data'
+import { parseFilters, type SearchParamsLike } from '@/lib/filters'
+import { interpolate, plural } from '@/lib/format'
 
-export default function CatalogPage() {
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsLike>
+}): Promise<Metadata> {
+  const filters = parseFilters(await searchParams)
+  return {
+    title: uk.catalog.titles[filters.type],
+    description: uk.catalog.seoText,
+    alternates: { canonical: '/dviguny' },
+    // Сторінки пагінації не дублюємо в індексі
+    robots: filters.page > 1 ? { index: false, follow: true } : undefined,
+  }
+}
+
+export default async function CatalogPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsLike>
+}) {
+  const filters = parseFilters(await searchParams)
+  const result = filterProducts(filters)
+
   return (
     <PageShell>
-      <Container className="py-8">
+      <Container className="py-6 md:py-8">
         <Breadcrumbs items={[{ label: uk.nav.home, href: '/' }, { label: uk.nav.engines }]} />
-        <h1 className="mt-4 text-[40px] leading-none md:text-h1">{uk.catalog.title}</h1>
-        <p className="mt-4 text-muted">Каталог буде реалізовано в кроці 2.</p>
+
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-[40px] leading-none md:text-h1">{uk.catalog.titles[filters.type]}</h1>
+          <p className="text-[14px] text-muted">
+            {interpolate(uk.catalog.found, {
+              count: result.total,
+              word: plural(result.total, uk.catalog.foundWord[filters.type]),
+            })}
+          </p>
+        </div>
+
+        <div className="mt-6 flex gap-8">
+          <aside className="hidden w-[280px] shrink-0 md:block">
+            <FilterSidebar filters={filters} />
+          </aside>
+
+          <div className="min-w-0 flex-1">
+            <div className="mt-1 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-center gap-3 md:hidden">
+                <FilterSheet filters={filters} />
+                <SortSelect filters={filters} className="flex-1" />
+              </div>
+
+              <FilterChips filters={filters} className="md:min-w-0" />
+
+              <SortSelect filters={filters} className="hidden shrink-0 md:block" />
+            </div>
+
+            {result.items.length === 0 ? (
+              <p className="mt-10 text-muted">{uk.catalog.resultEmpty}</p>
+            ) : (
+              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {result.items.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            )}
+
+            <Pagination
+              filters={filters}
+              page={result.page}
+              pageCount={result.pageCount}
+              basePath="/dviguny"
+            />
+          </div>
+        </div>
+
+        <section className="mt-14 max-w-[760px]">
+          <h2 className="text-[32px] leading-none md:text-h2">{uk.catalog.seoTitle}</h2>
+          <p className="mt-4 text-[15px] leading-relaxed text-muted md:text-[16px]">
+            {uk.catalog.seoText}
+          </p>
+        </section>
       </Container>
     </PageShell>
   )

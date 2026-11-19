@@ -1,41 +1,29 @@
 import type { MetadataRoute } from 'next'
-import { getCatalog, getServices } from '@/lib/api'
+import { getAllProducts, productHref, getMakes } from '@/lib/data'
 import { absoluteUrl } from '@/lib/site'
 
-// Динамічна карта сайту: бекенд-дані змінюються, тож не кешуємо.
-export const dynamic = 'force-dynamic'
-
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+/** Карта сайту нового дизайну: статичні сторінки, марки та картки позицій. */
+export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [
-    { url: absoluteUrl('/uk'), changeFrequency: 'daily', priority: 1 },
-    { url: absoluteUrl('/uk/catalog'), changeFrequency: 'daily', priority: 0.9 },
-    { url: absoluteUrl('/uk/services'), changeFrequency: 'weekly', priority: 0.8 },
+    { url: absoluteUrl('/'), changeFrequency: 'daily', priority: 1 },
+    { url: absoluteUrl('/dviguny'), changeFrequency: 'daily', priority: 0.9 },
+    { url: absoluteUrl('/zamina-dviguna'), changeFrequency: 'weekly', priority: 0.8 },
   ]
 
-  try {
-    const items = await getCatalog()
-    for (const item of items) {
-      entries.push({
-        url: absoluteUrl(`/uk/catalog/${item.handle}`),
-        changeFrequency: 'weekly',
-        priority: 0.8,
-      })
-    }
-  } catch {
-    // якщо бекенд недоступний — лишаємо статичні маршрути
+  for (const make of getMakes()) {
+    entries.push({
+      url: absoluteUrl(`/dviguny/${make.slug}`),
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    })
   }
 
-  try {
-    const services = await getServices()
-    for (const service of services) {
-      entries.push({
-        url: absoluteUrl(`/uk/services/${service.slug}`),
-        changeFrequency: 'weekly',
-        priority: 0.7,
-      })
-    }
-  } catch {
-    // якщо бекенд недоступний — лишаємо статичні маршрути
+  for (const product of getAllProducts()) {
+    entries.push({
+      url: absoluteUrl(productHref(product)),
+      changeFrequency: 'weekly',
+      priority: product.status === 'sold' ? 0.4 : 0.8,
+    })
   }
 
   return entries

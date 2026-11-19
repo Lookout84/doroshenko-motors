@@ -155,13 +155,43 @@ Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk
 Метод, місто та відділення зберігаються в `purchase_order`
 (`delivery_method`, `delivery_city`, `delivery_branch`, `delivery_cost_uah`).
 
+## Storefront: новий дизайн (верстка)
+
+Каталог і сторінки нового макета живуть на чистих шляхах без префікса локалі
+(легасі-сторінки попередніх ітерацій лишились під `/[locale]/…`).
+
+| Шлях                           | Сторінка                                     |
+| ------------------------------ | -------------------------------------------- |
+| `/`                            | Головна (hero, форма підбору, секції)        |
+| `/dviguny`                     | Каталог: фільтри, сортування, пагінація, SEO |
+| `/dviguny/[make]`              | Каталог із зафіксованою маркою               |
+| `/dviguny/[make]/[engineCode]` | Картка позиції (у роботі, крок 3)            |
+| `/zamina-dviguna`              | Заміна двигуна (у роботі, крок 5)            |
+
+Архітектура нового дизайну:
+
+- **Токени/шрифти** — `tailwind` `@theme` у `src/app/globals.css`. Barlow Condensed
+  з бренд-буку не має кирилиці, тому дисплейний шрифт — **Oswald** (latin + cyrillic),
+  текст — Inter. Обидва через `next/font/google`.
+- **Дані** — `src/lib/data` (`types.ts` інтерфейс, `mock.ts` мок-каталог, `index.ts`
+  функції `filterProducts`, `getProduct`, `getSimilarProducts`). Компоненти залежать
+  лише від типів, тому підключення Medusa не вимагатиме змін у верстці.
+- **Фільтри — тільки в URL** (`searchParams`): `src/lib/filters.ts` містить
+  `parseFilters`, `buildQuery`, `countActiveFilters`, `paginationItems`.
+  Одна логіка панелі фільтрів для сайдбара (≥768px) і нижньої шторки (<768px).
+- **Тексти й заглушки** — `src/config/site.ts` (телефон, місто, адреса, гарантія,
+  ціни «від») і `src/i18n/uk.ts`; у JSX без хардкоду.
+- **Скриншоти для звірки** — `pnpm --filter @doroshenko-motors/storefront screenshots`
+  (пари `slug=/path`, ширини 390 і 1360, файли в `docs/impl`), перевірка
+  горизонтального скролу — `check:overflow`.
+
 ## SEO
 
 - Базові metadata: `title`/`description`/`canonical`/`openGraph` у кореневому
   [layout.tsx](apps/storefront/src/app/layout.tsx) та `generateMetadata` на сторінках
   (головна, каталог, товар, послуги, кошик).
-- [sitemap.ts](apps/storefront/src/app/sitemap.ts) — динамічна карта сайту
-  (`/sitemap.xml`): статичні маршрути + товари + послуги з бекенду.
+- [sitemap.ts](apps/storefront/src/app/sitemap.ts) — карта сайту нового дизайну:
+  статичні сторінки, сторінки марок і всі картки позицій.
 - [robots.ts](apps/storefront/src/app/robots.ts) — `/robots.txt`: закрито `/uk/cart`
   та `/api/`, вказано sitemap.
 - Мікророзмітка JSON-LD `Product`/`Offer` на сторінці товару (наявність/ціна/SKU).

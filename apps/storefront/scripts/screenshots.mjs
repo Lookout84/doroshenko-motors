@@ -8,8 +8,9 @@ const BASE_URL = process.env.SCREENSHOT_BASE_URL ?? 'http://localhost:3001'
 const OUT_DIR = resolve(process.cwd(), '../../docs/impl')
 
 const targets = process.argv.slice(2).map((arg) => {
-  const [name, path] = arg.split('=')
-  return { name, path: path ?? '/' }
+  const separator = arg.indexOf('=')
+  if (separator === -1) return { name: arg, path: '/' }
+  return { name: arg.slice(0, separator), path: arg.slice(separator + 1) }
 })
 
 if (targets.length === 0) {
