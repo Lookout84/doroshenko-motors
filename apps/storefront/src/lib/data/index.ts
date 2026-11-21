@@ -42,6 +42,11 @@ export function mileageLabel(product: Product): string {
   return uk.labels.mileage.replace('{value}', String(Math.round(product.mileageKm / 1000)))
 }
 
+/** Пробіг без префікса — для рядків/таблиць: "168 тис. км". */
+export function mileageValue(product: Product): string {
+  return uk.labels.mileageValue.replace('{value}', String(Math.round(product.mileageKm / 1000)))
+}
+
 export function photoLabel(type: ProductType): string {
   return uk.catalog.photoLabels[type]
 }

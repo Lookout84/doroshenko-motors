@@ -43,6 +43,7 @@ export const uk = {
   labels: {
     video: 'Відео запуску',
     mileage: 'Пробіг {value} тис. км',
+    mileageValue: '{value} тис. км',
     inventoryNumber: 'Інв. № {value}',
     price: 'Ціна',
     priceOnRequest: 'Ціна за запитом',
@@ -237,6 +238,7 @@ export const uk = {
       'Відео запуску й фото перед відправкою',
     ],
     similarTitle: 'Схожі двигуни',
+    notFound: 'Позицію не знайдено',
     gallery: {
       main: 'Головне фото двигуна',
       video: 'Запуск',
@@ -251,8 +253,11 @@ export const uk = {
       'Цей двигун уже продано. Дата продажу: {date}. Ми підберемо такий самий або схожий: залиште телефон, і ми повідомимо, щойно він надійде.',
     phoneLabel: 'Ваш телефон',
     submit: 'Повідомити про надходження',
+    success: 'Дякуємо! Повідомимо, щойно надійде схожа позиція.',
     similarLink: 'Підібрати схожий двигун',
     similarTitle: 'Схожі двигуни в наявності',
+    mileagePrefix: 'пробіг',
+    errors: { phone: 'Вкажіть телефон у форматі +380 XX XXX XX XX' },
   },
   service: {
     kicker: 'Сервіс · {city}',
