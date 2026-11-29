@@ -5,7 +5,7 @@ export const phoneSchema = z
   .string()
   .transform((value) => value.replace(/[\s()\-]/g, ''))
   .refine((value) => /^\+?38\d{10}$/.test(value) || /^0\d{9}$/.test(value), {
-    message: 'invalid_phone',
+    message: 'phone',
   })
 
 export const notifySchema = z.object({
@@ -32,12 +32,19 @@ export type BookingInput = z.infer<typeof bookingSchema>
 
 export type BookingField = 'make' | 'model' | 'year' | 'vin' | 'date' | 'phone'
 
-/** Повертає першу помилку у форматі { field, message } для показу в UI. */
-export function firstBookingError(input: unknown): BookingField | null {
+const BOOKING_FIELDS: readonly BookingField[] = ['make', 'model', 'year', 'vin', 'date', 'phone']
+
+/** Список полів форми запису, які не пройшли валідацію. */
+export function invalidBookingFields(input: unknown): BookingField[] {
   const parsed = bookingSchema.safeParse(input)
-  if (parsed.success) return null
-  const issue = parsed.error.issues[0]
-  const field = issue?.message
-  const known: BookingField[] = ['make', 'model', 'year', 'vin', 'date', 'phone']
-  return known.includes(field as BookingField) ? (field as BookingField) : 'phone'
+  if (parsed.success) return []
+
+  const fields: BookingField[] = []
+  for (const issue of parsed.error.issues) {
+    const field = issue.message as BookingField
+    if (BOOKING_FIELDS.includes(field) && !fields.includes(field)) {
+      fields.push(field)
+    }
+  }
+  return fields
 }

@@ -38,3 +38,8 @@ export function formatHryvnia(amount: number): string {
 export function kmToThousands(km: number): number {
   return Math.round(km / 1000)
 }
+
+/** Кількість днів із правильним відмінюванням: 3 → "3 дні". */
+export function daysLabel(days: number): string {
+  return `${days} ${plural(days, ['день', 'дні', 'днів'])}`
+}
