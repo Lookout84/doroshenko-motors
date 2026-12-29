@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
 import { paginationItems } from '@/lib/data'
-import { buildQuery, type CatalogFilters } from '@/lib/filters'
+import { catalogHref, type CatalogFilters } from '@/lib/filters'
 
 interface PaginationProps {
   filters: CatalogFilters
@@ -21,7 +21,7 @@ export function Pagination({ filters, page, pageCount, basePath }: PaginationPro
   const items = paginationItems(page, pageCount)
 
   function href(target: number): string {
-    return `${basePath}${buildQuery({ ...filters, page: target })}`
+    return catalogHref({ ...filters, page: target }, basePath)
   }
 
   return (

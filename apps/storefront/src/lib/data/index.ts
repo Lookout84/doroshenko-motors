@@ -12,6 +12,7 @@ export function toProduct(dto: CatalogCardDto): Product {
   return {
     id: dto.id,
     handle: dto.handle,
+    slug: dto.slug,
     type: dto.type,
     status: dto.status,
     makeSlug: dto.makeSlug,
@@ -35,7 +36,30 @@ export function toProduct(dto: CatalogCardDto): Product {
 }
 
 export function productHref(product: Product): string {
-  return `/dviguny/${product.makeSlug}/${product.engineCode}`
+  return `/dviguny/${product.makeSlug}/${product.slug}`
+}
+
+/** Вид позиції: «Двигун», «КПП», а для запчастини — її категорія («Турбіна»). */
+export function productKind(product: Product): string {
+  if (product.type === 'part' && product.partCategory) return product.partCategory
+  return uk.product.kinds[product.type]
+}
+
+/** Повна назва: «КПП Skoda DQ200». */
+export function productName(product: Product): string {
+  return `${productKind(product)} ${product.makeName} ${product.engineCode}`
+}
+
+/** Авто-донор: «Skoda Octavia, 2015»; невідомі частини пропускаємо. */
+export function donorLabel(product: Product): string {
+  const car = [product.donor.make, product.donor.model].filter(Boolean).join(' ')
+  return [car, product.donor.year > 0 ? String(product.donor.year) : ''].filter(Boolean).join(', ')
+}
+
+export function gearboxLabel(product: Product): string | null {
+  if (!product.gearbox) return null
+  const { type, gears } = product.gearbox
+  return [uk.detailGearbox[type], gears > 0 ? `${gears} ст.` : ''].filter(Boolean).join(', ')
 }
 
 export function volumeLabel(product: Product): string | null {
@@ -51,10 +75,8 @@ export function fuelLabel(product: Product): string | null {
 export function productSubtitle(product: Product): string {
   const parts: string[] = [product.makeName]
 
-  if (product.type === 'gearbox' && product.gearbox) {
-    parts.push(`${uk.detailGearbox[product.gearbox.type]}, ${product.gearbox.gears} ст.`)
-    return parts.join(' · ')
-  }
+  const gearbox = gearboxLabel(product)
+  if (product.type === 'gearbox' && gearbox) return [...parts, gearbox].join(' · ')
 
   const volume = volumeLabel(product)
   if (volume) parts.push(volume)
@@ -65,12 +87,14 @@ export function productSubtitle(product: Product): string {
   return parts.join(' · ')
 }
 
-export function mileageLabel(product: Product): string {
-  return uk.labels.mileage.replace('{value}', String(Math.round(product.mileageKm / 1000)))
+export function mileageLabel(product: Product): string | null {
+  const value = mileageValue(product)
+  return value ? `${uk.labels.mileagePrefix} ${value}` : null
 }
 
-/** Пробіг без префікса — для рядків/таблиць: "168 тис. км". */
-export function mileageValue(product: Product): string {
+/** Пробіг без префікса — для рядків/таблиць: "168 тис. км"; null — невідомий. */
+export function mileageValue(product: Product): string | null {
+  if (product.mileageKm <= 0) return null
   return uk.labels.mileageValue.replace('{value}', String(Math.round(product.mileageKm / 1000)))
 }
 
@@ -122,24 +146,32 @@ export async function getAllProducts(): Promise<Product[]> {
   return collected
 }
 
-/** Позиція за чистим шляхом /dviguny/[make]/[engineCode]. */
-export async function getProduct(makeSlug: string, engineCode: string): Promise<Product | null> {
-  const params = new URLSearchParams({
-    make: makeSlug,
-    code: engineCode,
-    sort: 'newest',
-    perPage: '10',
-  })
-  const response = await getCatalog(params)
-  const match =
-    response.items.find(
-      (item) =>
-        item.makeSlug === makeSlug && item.engineCode.toLowerCase() === engineCode.toLowerCase()
-    ) ??
-    response.items.find((item) => item.engineCode.toLowerCase() === engineCode.toLowerCase()) ??
-    response.items[0]
+export type ProductLookup = { product: Product } | { redirectTo: string; permanent: boolean }
 
-  return match ? toProduct(match) : null
+/**
+ * Позиція за адресою /dviguny/[make]/[slug]. Стара адреса з самим кодом
+ * (/dviguny/skoda/BKC) веде на позицію, а якщо таких кілька — на пошук за кодом.
+ */
+export async function findProduct(make: string, slug: string): Promise<ProductLookup | null> {
+  const bySlug = await getCatalog(new URLSearchParams({ slug: slug.toLowerCase(), perPage: '1' }))
+  const found = bySlug.items[0]
+  if (found) {
+    const product = toProduct(found)
+    if (product.makeSlug === make && product.slug === slug) return { product }
+    return { redirectTo: productHref(product), permanent: true }
+  }
+
+  const byCode = await getCatalog(new URLSearchParams({ make, code: slug, perPage: '50' }))
+  const exact = byCode.items.filter((item) => item.engineCode.toLowerCase() === slug.toLowerCase())
+  const [first] = exact
+  if (!first) return null
+  return {
+    redirectTo:
+      exact.length === 1
+        ? productHref(toProduct(first))
+        : `/dviguny?${new URLSearchParams({ code: slug, make }).toString()}`,
+    permanent: false,
+  }
 }
 
 /** Схожі позиції того самого типу, спершу доступні. */

@@ -6,18 +6,9 @@ import { uk } from '@/i18n/uk'
 import type { CatalogFacetsDto } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { interpolate } from '@/lib/format'
+import { makeFromVin, normalizeVin } from '@/lib/vin'
 
 type FinderTab = 'car' | 'vin' | 'code'
-
-const ENGINE_OPTIONS: ReadonlyArray<{ volume: string; fuel: 'diesel' | 'petrol' }> = [
-  { volume: '1.5', fuel: 'diesel' },
-  { volume: '1.6', fuel: 'diesel' },
-  { volume: '2.0', fuel: 'diesel' },
-  { volume: '2.0', fuel: 'petrol' },
-  { volume: '2.1', fuel: 'diesel' },
-  { volume: '3.0', fuel: 'diesel' },
-  { volume: '3.0', fuel: 'petrol' },
-]
 
 interface EngineFinderFormProps {
   facets: CatalogFacetsDto
@@ -44,6 +35,7 @@ export function EngineFinderForm({ facets }: EngineFinderFormProps) {
   const [engine, setEngine] = useState('')
   const [vin, setVin] = useState('')
   const [code, setCode] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   const models = make ? (facets.modelsByMake[make] ?? []) : []
 
@@ -59,9 +51,20 @@ export function EngineFinderForm({ facets }: EngineFinderFormProps) {
         if (volume) params.set('volume', volume)
         if (fuel) params.set('fuel', fuel)
       }
-    } else if (tab === 'vin' && vin.trim()) {
-      params.set('vin', vin.trim())
-    } else if (tab === 'code' && code.trim()) {
+    } else if (tab === 'vin') {
+      const normalized = normalizeVin(vin)
+      if (!normalized) {
+        setError(uk.home.finder.errors.vin)
+        return
+      }
+      params.set('vin', normalized)
+      const vinMake = makeFromVin(normalized)
+      if (vinMake) params.set('make', vinMake.slug)
+    } else {
+      if (!/[\p{L}\p{N}]/u.test(code)) {
+        setError(uk.home.finder.errors.code)
+        return
+      }
       params.set('code', code.trim())
     }
     router.push(params.size > 0 ? `/dviguny?${params.toString()}` : '/dviguny')
@@ -78,7 +81,10 @@ export function EngineFinderForm({ facets }: EngineFinderFormProps) {
             id={`${baseId}-tab-${item.id}`}
             aria-selected={tab === item.id}
             aria-controls={`${baseId}-panel`}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              setTab(item.id)
+              setError(null)
+            }}
             className={cn(
               'min-h-11 flex-1 rounded-btn border px-3 text-[13px] font-semibold transition-colors',
               tab === item.id
@@ -174,7 +180,7 @@ export function EngineFinderForm({ facets }: EngineFinderFormProps) {
                 onChange={(event) => setEngine(event.target.value)}
               >
                 <option value="">{uk.home.finder.placeholders.engine}</option>
-                {ENGINE_OPTIONS.map((item) => {
+                {facets.engines.map((item) => {
                   const value = `${item.volume}|${item.fuel}`
                   return (
                     <option key={value} value={value}>
@@ -199,9 +205,14 @@ export function EngineFinderForm({ facets }: EngineFinderFormProps) {
               id={`${baseId}-vin`}
               className={FIELD}
               value={vin}
-              onChange={(event) => setVin(event.target.value)}
+              onChange={(event) => {
+                setVin(event.target.value)
+                setError(null)
+              }}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${baseId}-error` : undefined}
               placeholder={uk.home.finder.placeholders.vin}
-              maxLength={17}
+              maxLength={25}
             />
           </div>
         )}
@@ -215,10 +226,22 @@ export function EngineFinderForm({ facets }: EngineFinderFormProps) {
               id={`${baseId}-code`}
               className={FIELD}
               value={code}
-              onChange={(event) => setCode(event.target.value)}
+              onChange={(event) => {
+                setCode(event.target.value)
+                setError(null)
+              }}
+              maxLength={40}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${baseId}-error` : undefined}
               placeholder={uk.home.finder.placeholders.code}
             />
           </div>
+        )}
+
+        {error && (
+          <p id={`${baseId}-error`} role="alert" className="mt-2 text-[13px] text-danger">
+            {error}
+          </p>
         )}
 
         <button

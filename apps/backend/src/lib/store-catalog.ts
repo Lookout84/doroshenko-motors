@@ -35,6 +35,8 @@ export interface CompatibleModel {
 export interface CatalogCard {
   id: string
   handle: string
+  /** Унікальна частина адреси: код + інвентарний номер (handle), напр. cffb-eng-0002. */
+  slug: string
   type: CatalogType
   status: StockStatus
   makeSlug: string
@@ -42,6 +44,8 @@ export interface CatalogCard {
   compatibleMakes: CompatibleMake[]
   compatibleModels: CompatibleModel[]
   engineCode: string
+  /** Усі коди, за якими позицію можна знайти: двигун, КПП, OEM, інвентарний номер. */
+  codes: string[]
   volumeCc: number
   fuel: Fuel | null
   powerHp: number | null
@@ -89,7 +93,9 @@ export interface CatalogQuery {
   page: number
   perPage: number
   exclude?: string
+  /** Пошук за кодом: частковий збіг без урахування регістру й розділювачів. */
   code?: string
+  slug?: string
 }
 
 export interface CatalogResult {
@@ -103,6 +109,10 @@ export interface CatalogFacets {
   makes: CompatibleMake[]
   modelsByMake: Record<string, string[]>
   years: number[]
+  /** Наявні об'єми, літри: ['1.6', '1.9']. */
+  volumes: string[]
+  /** Наявні поєднання об'єму й палива для форми підбору. */
+  engines: Array<{ volume: string; fuel: Fuel }>
 }
 
 interface RawPrice {
@@ -200,6 +210,11 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
+/** Код для порівняння: «03L 145-702» → «03l145702». */
+function normalizeCode(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
 export function extractUahPrice(variants: RawVariant[] | undefined): number | null {
   const price = variants?.[0]?.price_set?.prices?.find((p) => p.currency_code === 'uah')
   return price ? price.amount : null
@@ -281,6 +296,7 @@ export function toCatalogCard(product: RawProduct): CatalogCard | null {
   return {
     id: product.id,
     handle: product.handle,
+    slug: [slugify(code), product.handle].filter(Boolean).join('-'),
     type: stock.type,
     status: stock.status,
     makeSlug: primaryMake.slug,
@@ -288,6 +304,12 @@ export function toCatalogCard(product: RawProduct): CatalogCard | null {
     compatibleMakes: compatibleMakes.length > 0 ? compatibleMakes : [primaryMake],
     compatibleModels,
     engineCode: code,
+    codes: [
+      stock.engine_code,
+      stock.gearbox_code,
+      ...(stock.oem_numbers ?? []),
+      stock.inventory_number,
+    ].filter((value): value is string => Boolean(value)),
     volumeCc: stock.volume_cc ?? 0,
     fuel: stock.fuel,
     powerHp: stock.power_hp,
@@ -382,15 +404,11 @@ function matchesCard(card: CatalogCard, query: CatalogQuery): boolean {
   if (query.type && card.type !== query.type) return false
   if (query.exclude && (card.id === query.exclude || card.handle === query.exclude)) return false
 
+  if (query.slug && card.slug !== query.slug) return false
+
   if (query.code) {
-    const code = query.code.toLowerCase()
-    if (
-      card.engineCode.toLowerCase() !== code &&
-      card.handle.toLowerCase() !== code &&
-      card.inventoryNumber.toLowerCase() !== code
-    ) {
-      return false
-    }
+    const code = normalizeCode(query.code)
+    if (!code || !card.codes.some((entry) => normalizeCode(entry).includes(code))) return false
   }
 
   if (query.make) {
@@ -479,8 +497,16 @@ export function buildFacets(cards: CatalogCard[]): CatalogFacets {
   const makes = new Map<string, string>()
   const modelsByMake = new Map<string, Set<string>>()
   const years = new Set<number>()
+  const volumes = new Set<string>()
+  const engines = new Map<string, { volume: string; fuel: Fuel }>()
 
   for (const card of cards) {
+    if (card.volumeCc > 0) {
+      const volume = (card.volumeCc / 1000).toFixed(1)
+      volumes.add(volume)
+      if (card.fuel) engines.set(`${volume}|${card.fuel}`, { volume, fuel: card.fuel })
+    }
+
     for (const make of card.compatibleMakes) {
       makes.set(make.slug, make.name)
       if (!modelsByMake.has(make.slug)) modelsByMake.set(make.slug, new Set())
@@ -511,6 +537,10 @@ export function buildFacets(cards: CatalogCard[]): CatalogFacets {
       [...modelsByMake].map(([slug, set]) => [slug, [...set].sort((a, b) => a.localeCompare(b))])
     ),
     years: [...years].sort((a, b) => b - a),
+    volumes: [...volumes].sort((a, b) => Number(a) - Number(b)),
+    engines: [...engines.values()].sort(
+      (a, b) => Number(a.volume) - Number(b.volume) || a.fuel.localeCompare(b.fuel)
+    ),
   }
 }
 
@@ -568,5 +598,6 @@ export function parseCatalogQuery(raw: Record<string, unknown>): CatalogQuery {
     perPage: positiveInt(raw.perPage) ?? 6,
     exclude: firstValue(raw.exclude),
     code: firstValue(raw.code),
+    slug: firstValue(raw.slug),
   }
 }

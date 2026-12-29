@@ -10,10 +10,12 @@ import { reserveToCart, useCart, useHydrated, type CartProduct } from '@/lib/car
 interface PurchaseActionsProps {
   product: CartProduct
   reserved: boolean
+  /** Заміну в сервісі пропонуємо лише для двигунів. */
+  withInstall: boolean
 }
 
 /** Кнопки покупки: резерв із додаванням у кошик або одразу з переходом до оформлення. */
-export function PurchaseActions({ product, reserved }: PurchaseActionsProps) {
+export function PurchaseActions({ product, reserved, withInstall }: PurchaseActionsProps) {
   const router = useRouter()
   const hydrated = useHydrated()
   const inCart = useCart().some((item) => item.handle === product.handle)
@@ -35,7 +37,7 @@ export function PurchaseActions({ product, reserved }: PurchaseActionsProps) {
     }
   }
 
-  const install = (
+  const install = withInstall && (
     <ButtonLink href="/zamina-dviguna#booking" variant="ink" size="lg" className="flex-1">
       {uk.product.orderWithInstall}
     </ButtonLink>
@@ -50,7 +52,7 @@ export function PurchaseActions({ product, reserved }: PurchaseActionsProps) {
         <p role="status" className="mt-3 text-[14px] text-success">
           {uk.cart.inCart}
         </p>
-        <div className="mt-3 flex">{install}</div>
+        {install && <div className="mt-3 flex">{install}</div>}
       </>
     )
   }

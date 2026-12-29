@@ -106,11 +106,14 @@ erDiagram
 
 Кастомні store API-маршрути:
 
-- `GET /store/catalog` — список позицій (фільтр `?type=engine|gearbox|part`).
+- `GET /store/catalog` — список позицій: фільтри `type`, `make`, `model`, `year`, `volume`, `fuel`,
+  `priceFrom`/`priceTo`, `mileageTo`, `video`, `stock`; `code` — частковий пошук за кодом
+  двигуна, КПП, OEM чи інвентарним номером; `slug` — точна позиція.
+- `GET /store/catalog/facets` — марки, моделі, роки, об'єми й двигуни, які є на складі.
 - `GET /store/catalog/:handle` — деталі позиції: атрибути, донор, сумісність.
 - `POST /store/catalog/:handle/reserve` — резервування позиції (див. «Кошик і замовлення»).
 
-Storefront: `/dviguny` (каталог із фільтрами) та `/dviguny/:make/:code`
+Storefront: `/dviguny` (каталог із фільтрами) та `/dviguny/:make/:slug`
 (сторінка товару з атрибутами, донором і сумісністю).
 
 ## Послуги (заміна двигуна)
@@ -173,15 +176,15 @@ Storefront: кошик у `localStorage` ([cart.ts](apps/storefront/src/lib/cart
 Каталог і сторінки нового макета живуть на чистих шляхах без префікса локалі
 (легасі-сторінки попередніх ітерацій лишились під `/[locale]/…`).
 
-| Шлях                           | Сторінка                                     |
-| ------------------------------ | -------------------------------------------- |
-| `/`                            | Головна (hero, форма підбору, секції)        |
-| `/dviguny`                     | Каталог: фільтри, сортування, пагінація, SEO |
-| `/dviguny/[make]`              | Каталог із зафіксованою маркою               |
-| `/dviguny/[make]/[engineCode]` | Картка позиції                               |
-| `/zamina-dviguna`              | Заміна двигуна, форма запису                 |
-| `/koshyk`                      | Кошик і оформлення замовлення                |
-| `/zamovlennya/[id]`            | Стан замовлення, повернення з LiqPay         |
+| Шлях                     | Сторінка                                     |
+| ------------------------ | -------------------------------------------- |
+| `/`                      | Головна (hero, форма підбору, секції)        |
+| `/dviguny`               | Каталог: фільтри, сортування, пагінація, SEO |
+| `/dviguny/[make]`        | Каталог із зафіксованою маркою               |
+| `/dviguny/[make]/[slug]` | Картка позиції                               |
+| `/zamina-dviguna`        | Заміна двигуна, форма запису                 |
+| `/koshyk`                | Кошик і оформлення замовлення                |
+| `/zamovlennya/[id]`      | Стан замовлення, повернення з LiqPay         |
 
 Архітектура нового дизайну:
 
@@ -194,6 +197,9 @@ Storefront: кошик у `localStorage` ([cart.ts](apps/storefront/src/lib/cart
 - **Фільтри — тільки в URL** (`searchParams`): `src/lib/filters.ts` містить
   `parseFilters`, `buildQuery`, `countActiveFilters`, `paginationItems`.
   Одна логіка панелі фільтрів для сайдбара (≥768px) і нижньої шторки (<768px).
+- **Адреса позиції** — код + інвентарний номер (`/dviguny/skoda/bkc-eng-0004`), бо однакових
+  двигунів може бути кілька. Адреса з самим кодом перенаправляє на позицію або на пошук.
+- **Підбір за VIN** — `src/lib/vin.ts` визначає лише марку (за WMI); сумісність підтверджує менеджер.
 - **Тексти й заглушки** — `src/config/site.ts` (телефон, місто, адреса, гарантія,
   ціни «від») і `src/i18n/uk.ts`; у JSX без хардкоду.
 - **Скриншоти для звірки** — `pnpm --filter @doroshenko-motors/storefront screenshots`
@@ -272,7 +278,8 @@ Medusa v2 не має офіційного провайдера Meilisearch (л�
 - Автоматична переіндексація: scheduled job `reindex-search` кожні 5 хв
   (`src/jobs/reindex-search.ts`) + кнопка «Переіндексувати пошук» на сторінці
   «Склад» в адмінці (`POST /admin/search/reindex`).
-- Storefront: у новому дизайні пошук ще не підключено.
+- Storefront шукає за кодом через `GET /store/catalog?code=`; Meilisearch у новому дизайні
+  ще не підключено.
 
 Змінні середовища: `MEILISEARCH_HOST`, `MEILISEARCH_API_KEY`.
 

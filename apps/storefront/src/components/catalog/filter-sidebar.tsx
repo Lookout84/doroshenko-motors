@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { FilterPanel } from '@/components/catalog/filter-panel'
 import { uk } from '@/i18n/uk'
 import type { CatalogFacetsDto } from '@/lib/api'
-import { buildQuery, type CatalogFilters } from '@/lib/filters'
+import { buildQuery, catalogHref, clearFilters, type CatalogFilters } from '@/lib/filters'
 
 interface FilterSidebarProps {
   filters: CatalogFilters
@@ -18,26 +18,11 @@ export function FilterSidebar({ filters, facets, resultCount }: FilterSidebarPro
   const pathname = usePathname()
 
   function apply(next: CatalogFilters) {
-    router.push(`${pathname}${buildQuery({ ...next, page: 1 })}`)
+    router.push(catalogHref({ ...next, page: 1 }, pathname))
   }
 
   function reset() {
-    router.push(
-      `${pathname}${buildQuery({
-        ...filters,
-        make: undefined,
-        model: undefined,
-        year: undefined,
-        volumes: [],
-        fuels: [],
-        priceFrom: undefined,
-        priceTo: undefined,
-        mileageTo: undefined,
-        hasVideo: false,
-        inStockOnly: false,
-        page: 1,
-      })}`
-    )
+    router.push(catalogHref(clearFilters(filters), pathname))
   }
 
   return (

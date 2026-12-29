@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useId } from 'react'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
-import { buildQuery, SORT_KEYS, type CatalogFilters, type SortKey } from '@/lib/filters'
+import { catalogHref, SORT_KEYS, type CatalogFilters, type SortKey } from '@/lib/filters'
 
 interface SortSelectProps {
   filters: CatalogFilters
@@ -19,7 +19,7 @@ export function SortSelect({ filters, className }: SortSelectProps) {
 
   function handleChange(value: string) {
     const sort = value as SortKey
-    router.replace(`${pathname}${buildQuery({ ...filters, sort, page: 1 })}`, { scroll: false })
+    router.replace(catalogHref({ ...filters, sort, page: 1 }, pathname), { scroll: false })
   }
 
   return (

@@ -6,7 +6,13 @@ import { FilterPanel } from '@/components/catalog/filter-panel'
 import { uk } from '@/i18n/uk'
 import type { CatalogFacetsDto } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { buildQuery, countActiveFilters, type CatalogFilters } from '@/lib/filters'
+import {
+  buildQuery,
+  catalogHref,
+  clearFilters,
+  countActiveFilters,
+  type CatalogFilters,
+} from '@/lib/filters'
 
 function FunnelIcon() {
   return (
@@ -96,26 +102,11 @@ export function FilterSheet({ filters, facets, resultCount, className }: FilterS
   }
 
   function apply(next: CatalogFilters) {
-    router.push(`${pathname}${buildQuery({ ...next, page: 1 })}`)
+    router.push(catalogHref({ ...next, page: 1 }, pathname))
   }
 
   function reset() {
-    router.push(
-      `${pathname}${buildQuery({
-        ...filters,
-        make: undefined,
-        model: undefined,
-        year: undefined,
-        volumes: [],
-        fuels: [],
-        priceFrom: undefined,
-        priceTo: undefined,
-        mileageTo: undefined,
-        hasVideo: false,
-        inStockOnly: false,
-        page: 1,
-      })}`
-    )
+    router.push(catalogHref(clearFilters(filters), pathname))
   }
 
   return (

@@ -5,8 +5,18 @@ import { StatusBadge } from '@/components/ui/status-badge'
 import { site } from '@/config/site'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
-import { fuelLabel, mileageValue, productHref, volumeLabel } from '@/lib/data'
+import {
+  donorLabel,
+  fuelLabel,
+  gearboxLabel,
+  mileageLabel,
+  productHref,
+  productKind,
+  productName,
+  volumeLabel,
+} from '@/lib/data'
 import type { Product } from '@/lib/data/types'
+import { buildQuery, DEFAULT_FILTERS } from '@/lib/filters'
 import { interpolate } from '@/lib/format'
 import { formatHryvnia } from '@/lib/format'
 
@@ -81,14 +91,16 @@ function WarrantyPlate() {
 /** Блок покупки: статус, назва, ціна, кнопки, доставка, гарантія. */
 export function BuyBox({ product }: BuyBoxProps) {
   const sold = product.status === 'sold'
-  const title = `Двигун ${product.makeName} ${product.engineCode}`
-  const shortTitle = `Двигун ${product.makeName}`
+  const title = productName(product)
+  const shortTitle = `${productKind(product)} ${product.makeName}`
+  const donor = donorLabel(product)
 
   const specs = [
+    gearboxLabel(product),
     volumeLabel(product),
     fuelLabel(product),
-    `${uk.sold.mileagePrefix} ${mileageValue(product)}`,
-    `${uk.product.donorCar.toLowerCase()} ${product.donor.make} ${product.donor.model}, ${product.donor.year}`,
+    mileageLabel(product)?.toLowerCase(),
+    donor && `${uk.product.donorCar.toLowerCase()} ${donor}`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -127,7 +139,9 @@ export function BuyBox({ product }: BuyBoxProps) {
           <div className="mt-5 rounded-card bg-paper p-4">
             <p className="text-[15px] leading-relaxed text-ink">
               {interpolate(uk.sold.notice, {
-                date: product.soldAt ? formatDate(product.soldAt) : '—',
+                date: product.soldAt
+                  ? interpolate(uk.sold.noticeDate, { date: formatDate(product.soldAt) })
+                  : '',
               })}
             </p>
           </div>
@@ -135,7 +149,7 @@ export function BuyBox({ product }: BuyBoxProps) {
           <NotifyForm />
 
           <ButtonLink
-            href={`/dviguny?make=${product.makeSlug}`}
+            href={`/dviguny${buildQuery({ ...DEFAULT_FILTERS, type: product.type, make: product.makeSlug })}`}
             variant="outline"
             size="lg"
             className="mt-3 w-full"
@@ -155,11 +169,12 @@ export function BuyBox({ product }: BuyBoxProps) {
           <PurchaseActions
             product={{
               handle: product.handle,
-              title: `${uk.cart.itemTypes[product.type]} ${product.makeName} ${product.engineCode}`,
+              title,
               href: productHref(product),
               priceUah: product.priceUah,
             }}
             reserved={product.status === 'reserved'}
+            withInstall={product.type === 'engine'}
           />
 
           <p className="mt-4 text-[13px] leading-snug text-muted">

@@ -1,4 +1,5 @@
 import type { Fuel, ProductType } from '@/lib/data/types'
+import { normalizeVin } from '@/lib/vin'
 
 export type SortKey = 'newest' | 'price-asc' | 'price-desc' | 'mileage-asc'
 
@@ -6,15 +7,16 @@ export const SORT_KEYS: SortKey[] = ['newest', 'price-asc', 'price-desc', 'milea
 
 export const FUEL_OPTIONS: Fuel[] = ['diesel', 'petrol', 'hybrid', 'gas']
 
-/** Варіанти об'єму для фільтра (літри). */
-export const VOLUME_OPTIONS = ['1.5', '1.6', '2.0', '2.1', '3.0'] as const
-
 export const PRODUCT_TYPES: ProductType[] = ['engine', 'gearbox', 'part']
 
 export const PAGE_SIZE = 6
 
 export interface CatalogFilters {
   type: ProductType
+  /** Пошук за кодом двигуна, КПП, OEM або інвентарним номером — у всіх розділах. */
+  code?: string
+  /** VIN клієнта: лише для пояснення, за яким визначено марку. */
+  vin?: string
   make?: string
   model?: string
   year?: number
@@ -74,15 +76,15 @@ export function parseFilters(params: SearchParamsLike): CatalogFilters {
       ? (typeValue as ProductType)
       : DEFAULT_FILTERS.type
 
-  const volumes = splitList(params.volume).filter((entry) =>
-    (VOLUME_OPTIONS as readonly string[]).includes(entry)
-  )
+  const volumes = splitList(params.volume).filter((entry) => /^\d{1,2}\.\d$/.test(entry))
   const fuels = splitList(params.fuel).filter((entry) => (FUEL_OPTIONS as string[]).includes(entry))
 
   const sortValue = firstValue(params.sort)
 
   return {
     type,
+    code: firstValue(params.code)?.trim().slice(0, 40) || undefined,
+    vin: normalizeVin(firstValue(params.vin) ?? '') ?? undefined,
     make: firstValue(params.make) || undefined,
     model: firstValue(params.model) || undefined,
     year: toPositiveInt(firstValue(params.year)),
@@ -103,6 +105,8 @@ export function buildQuery(filters: CatalogFilters): string {
   const params = new URLSearchParams()
 
   if (filters.type !== DEFAULT_FILTERS.type) params.set('type', filters.type)
+  if (filters.code) params.set('code', filters.code)
+  if (filters.vin) params.set('vin', filters.vin)
   if (filters.make) params.set('make', filters.make)
   if (filters.model) params.set('model', filters.model)
   if (filters.year) params.set('year', String(filters.year))
@@ -123,6 +127,7 @@ export function buildQuery(filters: CatalogFilters): string {
 /** Кількість активних фільтрів (для лічильника на кнопці «Фільтри (N)»). */
 export function countActiveFilters(filters: CatalogFilters): number {
   return (
+    (filters.code ? 1 : 0) +
     (filters.make ? 1 : 0) +
     (filters.model ? 1 : 0) +
     (filters.year ? 1 : 0) +
@@ -137,5 +142,21 @@ export function countActiveFilters(filters: CatalogFilters): number {
 }
 
 export function hasAnyFilter(filters: CatalogFilters): boolean {
-  return countActiveFilters(filters) > 0
+  return countActiveFilters(filters) > 0 || filters.vin !== undefined
+}
+
+/** Знімає всі фільтри; розділ каталогу й сортування лишаються. */
+export function clearFilters(filters: CatalogFilters): CatalogFilters {
+  return { ...DEFAULT_FILTERS, type: filters.type, sort: filters.sort }
+}
+
+/**
+ * Адреса каталогу з фільтрами. На сторінці марки (/dviguny/audi) лишаємося, доки марка
+ * та сама; якщо її змінено чи знято — переходимо до загального каталогу.
+ */
+export function catalogHref(filters: CatalogFilters, pathname: string): string {
+  const makePath = filters.make ? `/dviguny/${filters.make}` : null
+  return makePath === pathname
+    ? `${makePath}${buildQuery({ ...filters, make: undefined })}`
+    : `/dviguny${buildQuery(filters)}`
 }

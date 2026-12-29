@@ -25,9 +25,11 @@ export interface GearboxInfo {
 export interface Product {
   id: string
   handle: string
+  /** Остання частина адреси /dviguny/[make]/[slug], унікальна для кожної позиції. */
+  slug: string
   type: ProductType
   status: ProductStatus
-  /** Slug марки для чистого шляху /dviguny/[make]/[engineCode]. */
+  /** Slug марки для чистого шляху /dviguny/[make]/[slug]. */
   makeSlug: string
   makeName: string
   engineCode: string

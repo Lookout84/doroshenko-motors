@@ -5,6 +5,7 @@ import { STORE_HEADERS, storeUrl } from '@/lib/medusa/config'
 export interface CatalogCardDto {
   id: string
   handle: string
+  slug: string
   type: ProductType
   status: ProductStatus
   makeSlug: string
@@ -44,6 +45,8 @@ export interface CatalogFacetsDto {
   makes: Array<{ slug: string; name: string }>
   modelsByMake: Record<string, string[]>
   years: number[]
+  volumes: string[]
+  engines: Array<{ volume: string; fuel: Fuel }>
 }
 
 /** Кеш даних каталогу: 60 с; узгоджується зі сторінками, які читають цей шар. */

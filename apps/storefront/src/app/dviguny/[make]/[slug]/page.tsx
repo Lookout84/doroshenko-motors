@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import { PageShell } from '@/components/layout/page-shell'
 import { BuyBox } from '@/components/product/buy-box'
 import { ProductGallery } from '@/components/product/product-gallery'
@@ -9,41 +9,56 @@ import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Container } from '@/components/ui/container'
 import { uk } from '@/i18n/uk'
 import {
+  donorLabel,
+  findProduct,
   fuelLabel,
-  getProduct,
+  gearboxLabel,
   getSimilarProducts,
   mileageLabel,
   mileageValue,
   photoLabel,
   productHref,
+  productName,
   volumeLabel,
 } from '@/lib/data'
 import type { Product } from '@/lib/data/types'
 import { formatHryvnia } from '@/lib/format'
+import { SECTION_LABELS, sectionHref } from '@/lib/sections'
 import { absoluteUrl } from '@/lib/site'
 
 interface ProductPageProps {
-  params: Promise<{ make: string; engineCode: string }>
+  params: Promise<{ make: string; slug: string }>
 }
 
 // Дані позиції читаються з Medusa Store API на кожен запит
 export const dynamic = 'force-dynamic'
 
-function productTitle(product: Product): string {
-  return `Двигун ${product.makeName} ${product.engineCode}`
+/** Позиція за адресою; застарілі адреси перенаправляємо на актуальні. */
+async function loadProduct({ params }: ProductPageProps): Promise<Product> {
+  const { make, slug } = await params
+  const result = await findProduct(make, decodeSegment(slug))
+  if (!result) notFound()
+  if ('product' in result) return result.product
+  if (result.permanent) permanentRedirect(result.redirectTo)
+  redirect(result.redirectTo)
 }
 
-export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
-  const { make, engineCode } = await params
-  const product = await getProduct(make, engineCode)
-
-  if (!product) {
-    return { title: uk.product.notFound, robots: { index: false, follow: true } }
+function decodeSegment(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
   }
+}
+
+export async function generateMetadata(props: ProductPageProps): Promise<Metadata> {
+  const product = await loadProduct(props)
 
   const available = product.status !== 'sold'
   const description = [
-    `${productTitle(product)} — ${volumeLabel(product) ?? ''}`,
+    productName(product),
+    gearboxLabel(product),
+    volumeLabel(product),
     fuelLabel(product),
     mileageLabel(product),
     available ? `Ціна ${formatHryvnia(product.priceUah)}` : uk.status.sold,
@@ -52,13 +67,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     .join('. ')
 
   return {
-    title: productTitle(product),
+    title: productName(product),
     description,
     alternates: { canonical: productHref(product) },
     // Продані позиції лишаємо в індексі (SEO + схожі товари), але позначаємо статус
     other: { 'product:availability': available ? 'in stock' : 'sold out' },
     openGraph: {
-      title: productTitle(product),
+      title: productName(product),
       description,
       type: 'website',
       url: absoluteUrl(productHref(product)),
@@ -67,7 +82,14 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 }
 
 function specRows(product: Product): SpecRow[] {
-  const rows: SpecRow[] = [{ label: uk.product.specs.code, value: product.engineCode }]
+  const rows: SpecRow[] = [
+    { label: uk.product.specs.codes[product.type], value: product.engineCode },
+  ]
+  const gearbox = gearboxLabel(product)
+  if (gearbox) rows.push({ label: uk.product.specs.gearbox, value: gearbox })
+  if (product.gearbox) {
+    rows.push({ label: uk.product.specs.drive, value: uk.product.drives[product.gearbox.drive] })
+  }
   const volume = volumeLabel(product)
   if (volume) rows.push({ label: uk.product.specs.volume, value: volume })
   const fuel = fuelLabel(product)
@@ -75,8 +97,11 @@ function specRows(product: Product): SpecRow[] {
   if (product.powerHp) {
     rows.push({ label: uk.product.specs.power, value: `${product.powerHp} к.с.` })
   }
-  rows.push({ label: uk.product.specs.mileage, value: mileageValue(product) })
-  rows.push({ label: uk.product.specs.condition, value: product.condition })
+  const mileage = mileageValue(product)
+  if (mileage) rows.push({ label: uk.product.specs.mileage, value: mileage })
+  if (product.condition) {
+    rows.push({ label: uk.product.specs.condition, value: product.condition })
+  }
   return rows
 }
 
@@ -90,14 +115,14 @@ function ProductJsonLd({ product }: { product: Product }) {
       {
         '@type': 'ListItem',
         position: 2,
-        name: uk.nav.engines,
-        item: absoluteUrl('/dviguny'),
+        name: SECTION_LABELS[product.type],
+        item: absoluteUrl(sectionHref(product.type)),
       },
       {
         '@type': 'ListItem',
         position: 3,
         name: product.makeName,
-        item: absoluteUrl(`/dviguny/${product.makeSlug}`),
+        item: absoluteUrl(sectionHref(product.type, product.makeSlug)),
       },
       { '@type': 'ListItem', position: 4, name: product.engineCode },
     ],
@@ -113,11 +138,17 @@ function ProductJsonLd({ product }: { product: Product }) {
   const offer = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: productTitle(product),
+    name: productName(product),
     sku: product.inventoryNumber,
     brand: { '@type': 'Brand', name: product.makeName },
-    description:
-      `${product.condition}. ${volumeLabel(product) ?? ''} ${fuelLabel(product) ?? ''}`.trim(),
+    description: [
+      product.condition,
+      gearboxLabel(product),
+      volumeLabel(product),
+      fuelLabel(product),
+    ]
+      .filter(Boolean)
+      .join('. '),
     offers: {
       '@type': 'Offer',
       priceCurrency: 'UAH',
@@ -142,19 +173,15 @@ function ProductJsonLd({ product }: { product: Product }) {
   )
 }
 
-export default async function ProductPage({ params }: ProductPageProps) {
-  const { make, engineCode } = await params
-  const product = await getProduct(make, engineCode)
-  if (!product) {
-    notFound()
-  }
+export default async function ProductPage(props: ProductPageProps) {
+  const product = await loadProduct(props)
 
   const sold = product.status === 'sold'
   const similar = await getSimilarProducts(product)
   const crumbs = [
     { label: uk.nav.home, href: '/' },
-    { label: uk.nav.engines, href: '/dviguny' },
-    { label: product.makeName, href: `/dviguny/${product.makeSlug}` },
+    { label: SECTION_LABELS[product.type], href: sectionHref(product.type) },
+    { label: product.makeName, href: sectionHref(product.type, product.makeSlug) },
     { label: product.engineCode },
   ]
 
@@ -169,7 +196,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             photoLabel={photoLabel(product.type)}
             hasVideo={product.hasVideo}
             sold={sold}
-            productName={productTitle(product)}
+            productName={productName(product)}
           />
           <BuyBox product={product} />
         </div>
@@ -187,7 +214,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           <section>
             <h2 className="text-[28px] leading-none md:text-[32px]">{uk.product.donorTitle}</h2>
             <DonorBlock
-              car={`${product.donor.make} ${product.donor.model}, ${product.donor.year}`}
+              car={donorLabel(product) || '—'}
               vin={product.donor.vin}
               country={product.donor.country}
               equipment={product.equipment}
@@ -195,7 +222,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </section>
         </div>
 
-        {!sold && <SimilarProducts products={similar} className="mt-12" />}
+        {!sold && (
+          <SimilarProducts
+            products={similar}
+            title={uk.product.similarTitle[product.type]}
+            className="mt-12"
+          />
+        )}
       </Container>
     </PageShell>
   )

@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { uk } from '@/i18n/uk'
 import { mileageLabel, photoLabel, productHref } from '@/lib/data'
 import type { Product } from '@/lib/data/types'
 import { formatHryvnia } from '@/lib/format'
@@ -29,7 +28,7 @@ export function SimilarCard({ product }: { product: Product }) {
 
 interface SimilarProductsProps {
   products: Product[]
-  title?: string
+  title: string
   className?: string
 }
 
@@ -40,9 +39,7 @@ export function SimilarProducts({ products, title, className }: SimilarProductsP
 
   return (
     <section className={className}>
-      <h2 className="text-[28px] leading-none md:text-[32px]">
-        {title ?? uk.product.similarTitle}
-      </h2>
+      <h2 className="text-[28px] leading-none md:text-[32px]">{title} </h2>
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((product) => (
           <SimilarCard key={product.id} product={product} />

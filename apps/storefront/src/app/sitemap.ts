@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/zamina-dviguna'), changeFrequency: 'weekly', priority: 0.8 },
   ]
 
-  const [facets, products] = await Promise.all([getFacets(), getAllProducts()])
+  const [facets, products] = await Promise.all([getFacets('engine'), getAllProducts()])
 
   for (const make of facets.makes) {
     entries.push({

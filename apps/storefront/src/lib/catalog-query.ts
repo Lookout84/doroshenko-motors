@@ -12,7 +12,10 @@ export function toCatalogParams(
   overrides: CatalogParamsOverrides = {}
 ): URLSearchParams {
   const params = new URLSearchParams(buildQuery(filters).replace(/^\?/, ''))
-  params.set('type', filters.type)
+  // Клієнт може не знати, у якому розділі його код, тому за кодом шукаємо всюди
+  if (filters.code) params.delete('type')
+  else params.set('type', filters.type)
+  params.delete('vin')
   params.set('sort', filters.sort)
   params.set('page', String(overrides.page ?? filters.page))
   if (overrides.perPage) params.set('perPage', String(overrides.perPage))

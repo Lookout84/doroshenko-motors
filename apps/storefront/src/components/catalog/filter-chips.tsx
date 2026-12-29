@@ -3,7 +3,8 @@
 import { usePathname, useRouter } from 'next/navigation'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
-import { buildQuery, type CatalogFilters } from '@/lib/filters'
+import { catalogHref, clearFilters, type CatalogFilters } from '@/lib/filters'
+import { interpolate } from '@/lib/format'
 
 interface ChipDescriptor {
   key: string
@@ -18,11 +19,18 @@ function buildChips(
   const chips: ChipDescriptor[] = []
   const makeName = makes.find((make) => make.slug === filters.make)?.name
 
+  if (filters.code) {
+    chips.push({
+      key: 'code',
+      label: interpolate(uk.catalog.codeChip, { code: filters.code }),
+      next: { ...filters, code: undefined },
+    })
+  }
   if (filters.make) {
     chips.push({
       key: 'make',
       label: makeName ?? filters.make,
-      next: { ...filters, make: undefined, model: undefined },
+      next: { ...filters, make: undefined, model: undefined, vin: undefined },
     })
   }
   if (filters.model) {
@@ -112,7 +120,7 @@ export function FilterChips({ filters, makes, className }: FilterChipsProps) {
   }
 
   function navigate(next: CatalogFilters) {
-    router.replace(`${pathname}${buildQuery({ ...next, page: 1 })}`, { scroll: false })
+    router.replace(catalogHref({ ...next, page: 1 }, pathname), { scroll: false })
   }
 
   return (
@@ -134,23 +142,7 @@ export function FilterChips({ filters, makes, className }: FilterChipsProps) {
       </ul>
       <button
         type="button"
-        onClick={() =>
-          navigate({
-            ...filters,
-            ...{
-              make: undefined,
-              model: undefined,
-              year: undefined,
-              volumes: [],
-              fuels: [],
-              priceFrom: undefined,
-              priceTo: undefined,
-              mileageTo: undefined,
-              hasVideo: false,
-              inStockOnly: false,
-            },
-          })
-        }
+        onClick={() => navigate(clearFilters(filters))}
         className="h-9 shrink-0 px-2 text-[14px] text-muted underline underline-offset-4 hover:text-ink"
       >
         {uk.common.reset}

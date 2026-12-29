@@ -6,7 +6,7 @@ import type { CatalogFacetsDto } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { toCatalogParams } from '@/lib/catalog-query'
 import type { Fuel } from '@/lib/data/types'
-import { FUEL_OPTIONS, VOLUME_OPTIONS, hasAnyFilter, type CatalogFilters } from '@/lib/filters'
+import { FUEL_OPTIONS, hasAnyFilter, type CatalogFilters } from '@/lib/filters'
 import { interpolate, plural } from '@/lib/format'
 import { STORE_HEADERS, storeUrl } from '@/lib/medusa/config'
 
@@ -242,7 +242,11 @@ export function FilterPanel({
   }
 
   const isSidebar = variant === 'sidebar'
-  const word = plural(draftCount, uk.catalog.showWord[filters.type])
+  // Пошук за кодом охоплює всі розділи, тому «позиції», а не «двигуни»
+  const word = plural(
+    draftCount,
+    draft.code ? uk.catalog.foundWord[filters.type] : uk.catalog.showWord[filters.type]
+  )
   const showLabel = interpolate(uk.catalog.showByType[filters.type], {
     count: draftCount,
     word,
@@ -254,7 +258,7 @@ export function FilterPanel({
         id={`${baseId}-make`}
         label={uk.filters.make}
         value={draft.make ?? ''}
-        onChange={(value) => update({ make: value || undefined, model: undefined })}
+        onChange={(value) => update({ make: value || undefined, model: undefined, vin: undefined })}
       >
         <option value="">{uk.filters.allMakes}</option>
         {makes.map((make) => (
@@ -292,62 +296,69 @@ export function FilterPanel({
         ))}
       </SelectField>
 
-      {isSidebar ? (
-        <SelectField
-          id={`${baseId}-volume`}
-          label={uk.filters.volume}
-          value={draft.volumes[0] ?? ''}
-          onChange={(value) => update({ volumes: value ? [value] : [] })}
-        >
-          <option value="">{uk.filters.any}</option>
-          {VOLUME_OPTIONS.map((volume) => (
-            <option key={volume} value={volume}>
-              {volume} л
-            </option>
-          ))}
-        </SelectField>
-      ) : (
-        <fieldset>
-          <legend className={cn(LABEL, 'mb-2')}>{uk.filters.volume}</legend>
-          <div className="flex flex-wrap gap-2">
-            {VOLUME_OPTIONS.map((volume) => (
-              <Chip
-                key={volume}
-                active={draft.volumes.includes(volume)}
-                onClick={() => toggleVolume(volume)}
-              >
+      {/* У КПП і запчастин немає об'єму й палива — не показуємо порожні фільтри */}
+      {facets.volumes.length > 0 &&
+        (isSidebar ? (
+          <SelectField
+            id={`${baseId}-volume`}
+            label={uk.filters.volume}
+            value={draft.volumes[0] ?? ''}
+            onChange={(value) => update({ volumes: value ? [value] : [] })}
+          >
+            <option value="">{uk.filters.any}</option>
+            {facets.volumes.map((volume) => (
+              <option key={volume} value={volume}>
                 {volume} л
-              </Chip>
+              </option>
             ))}
-          </div>
-        </fieldset>
-      )}
+          </SelectField>
+        ) : (
+          <fieldset>
+            <legend className={cn(LABEL, 'mb-2')}>{uk.filters.volume}</legend>
+            <div className="flex flex-wrap gap-2">
+              {facets.volumes.map((volume) => (
+                <Chip
+                  key={volume}
+                  active={draft.volumes.includes(volume)}
+                  onClick={() => toggleVolume(volume)}
+                >
+                  {volume} л
+                </Chip>
+              ))}
+            </div>
+          </fieldset>
+        ))}
 
-      {isSidebar ? (
-        <fieldset className="flex flex-col gap-2.5">
-          <legend className={cn(LABEL, 'mb-1')}>{uk.filters.fuel}</legend>
-          {FUEL_OPTIONS.map((fuel) => (
-            <CheckboxRow
-              key={fuel}
-              id={`${baseId}-fuel-${fuel}`}
-              label={uk.filters.fuels[fuel]}
-              checked={draft.fuels.includes(fuel)}
-              onChange={() => toggleFuel(fuel)}
-            />
-          ))}
-        </fieldset>
-      ) : (
-        <fieldset>
-          <legend className={cn(LABEL, 'mb-2')}>{uk.filters.fuel}</legend>
-          <div className="flex flex-wrap gap-2">
+      {facets.engines.length > 0 &&
+        (isSidebar ? (
+          <fieldset className="flex flex-col gap-2.5">
+            <legend className={cn(LABEL, 'mb-1')}>{uk.filters.fuel}</legend>
             {FUEL_OPTIONS.map((fuel) => (
-              <Chip key={fuel} active={draft.fuels.includes(fuel)} onClick={() => toggleFuel(fuel)}>
-                {uk.filters.fuels[fuel]}
-              </Chip>
+              <CheckboxRow
+                key={fuel}
+                id={`${baseId}-fuel-${fuel}`}
+                label={uk.filters.fuels[fuel]}
+                checked={draft.fuels.includes(fuel)}
+                onChange={() => toggleFuel(fuel)}
+              />
             ))}
-          </div>
-        </fieldset>
-      )}
+          </fieldset>
+        ) : (
+          <fieldset>
+            <legend className={cn(LABEL, 'mb-2')}>{uk.filters.fuel}</legend>
+            <div className="flex flex-wrap gap-2">
+              {FUEL_OPTIONS.map((fuel) => (
+                <Chip
+                  key={fuel}
+                  active={draft.fuels.includes(fuel)}
+                  onClick={() => toggleFuel(fuel)}
+                >
+                  {uk.filters.fuels[fuel]}
+                </Chip>
+              ))}
+            </div>
+          </fieldset>
+        ))}
 
       <div className="flex items-end gap-3">
         <div className="flex-1">
