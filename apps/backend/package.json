@@ -10,7 +10,9 @@
     "lint": "medusa lint",
     "seed": "medusa exec ./src/scripts/seed.ts",
     "import:inventory": "medusa exec ./src/scripts/import-inventory.ts",
-    "index:search": "medusa exec ./src/scripts/index-search.ts"
+    "index:search": "medusa exec ./src/scripts/index-search.ts",
+    "typecheck": "tsc --noEmit",
+    "setup": "medusa exec ./src/scripts/setup-store.ts"
   },
   "dependencies": {
     "@medusajs/admin-sdk": "2.22.2",

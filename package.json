@@ -16,7 +16,9 @@
     "format:check": "prettier --check .",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "prepare": "husky"
+    "prepare": "husky",
+    "typecheck": "pnpm --filter @doroshenko-motors/shared build && pnpm -r typecheck",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
     "husky": "^9.1.7",

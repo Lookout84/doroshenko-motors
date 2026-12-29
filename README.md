@@ -53,17 +53,19 @@ pnpm backend:dev
 
 ## Команди
 
-| Команда                                                           | Опис                           |
-| ----------------------------------------------------------------- | ------------------------------ |
-| `pnpm dev`                                                        | Бекенд + storefront паралельно |
-| `pnpm backend:dev`                                                | Тільки Medusa backend          |
-| `pnpm storefront:dev`                                             | Тільки storefront              |
-| `pnpm --filter @doroshenko-motors/backend seed`                   | Заповнити тестовими даними     |
-| `pnpm --filter @doroshenko-motors/backend import:inventory <csv>` | Імпорт складу з CSV            |
-| `pnpm build`                                                      | Збірка всього workspace        |
-| `pnpm lint`                                                       | Лінтинг усіх пакетів           |
-| `pnpm format`                                                     | Форматування Prettier          |
-| `pnpm docker:up` / `pnpm docker:down`                             | Docker Compose                 |
+| Команда                                                           | Опис                                     |
+| ----------------------------------------------------------------- | ---------------------------------------- |
+| `pnpm dev`                                                        | Бекенд + storefront паралельно           |
+| `pnpm backend:dev`                                                | Тільки Medusa backend                    |
+| `pnpm storefront:dev`                                             | Тільки storefront                        |
+| `pnpm --filter @doroshenko-motors/backend seed`                   | Заповнити тестовими даними               |
+| `pnpm --filter @doroshenko-motors/backend import:inventory <csv>` | Імпорт складу з CSV                      |
+| `pnpm build`                                                      | Збірка всього workspace                  |
+| `pnpm lint`                                                       | Лінтинг усіх пакетів                     |
+| `pnpm typecheck`                                                  | Перевірка типів усіх пакетів             |
+| `pnpm e2e`                                                        | Тести замовлення й оплати (див. «Тести») |
+| `pnpm format`                                                     | Форматування Prettier                    |
+| `pnpm docker:up` / `pnpm docker:down`                             | Docker Compose                           |
 
 ## Порти
 
@@ -147,6 +149,57 @@ Storefront: форма `/#callback` на головній і форма на с�
   Для кількох серверів або хостингу без постійного диска потрібен S3-провайдер Medusa;
   домен сховища вказати в `NEXT_PUBLIC_MEDIA_URL` вітрини.
 - Каталог кешується на 60 с, тому зміни з'являються на сайті приблизно за хвилину.
+
+## Захист від ботів
+
+Ліміти на одну адресу ([middlewares.ts](apps/backend/src/api/middlewares.ts)): 15 резервів за
+30 хв; 10 замовлень, 10 звернень і 10 записів на сервіс за годину. Понад ліміт — `429`.
+
+Покупці звертаються до бекенду через вітрину, тому вона передає їхню адресу заголовком, а
+справжність підтверджує спільний `STOREFRONT_PROXY_SECRET` (однаковий в обох `.env`). Без нього
+всі покупці вітрини рахуються як одна адреса. Лічильники живуть у пам'яті: розраховано на один
+екземпляр бекенду. Від атаки з багатьох адрес це не захищає.
+
+## Тести
+
+```bash
+docker compose up -d
+pnpm --filter @doroshenko-motors/storefront exec playwright install chromium   # один раз
+pnpm e2e                # або: pnpm e2e --skip-build, якщо бекенд не змінювався
+```
+
+Скрипт [e2e.mjs](scripts/e2e.mjs) створює окрему базу `medusa_e2e`, збирає обидва застосунки,
+запускає їх на портах 9200 і 3200 та проганяє [сценарії](apps/storefront/e2e): гонка за
+позицію, скасування, підписи й суми LiqPay, повторні та запізнілі платежі, ліміти, покупка в
+браузері. Робоча база не змінюється. Після запуску `.next` містить тестову збірку — перед
+`next start` зберіть вітрину знову.
+
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) виконує формат, типи, лінтер і ці тести для
+кожного pull request та для `main`.
+
+## Розгортання
+
+Один сервер із Docker (від 4 ГБ пам'яті: стільки потребує збірка), два домени: сайт і
+API з адмінкою. Файли — у [deploy/](deploy).
+
+```bash
+cd deploy
+cp .env.example .env        # домени й секрети
+docker compose up -d --build backend
+
+# Канал продажів, регіон, послуги; виводить ключ — впишіть його в .env
+docker compose exec backend medusa exec ./src/scripts/setup-store.js
+docker compose exec backend medusa user -e you@example.com -p 'надійний-пароль'
+
+docker compose up -d --build
+```
+
+- Міграції виконуються самі перед кожним запуском бекенду, HTTPS-сертифікати отримує Caddy.
+- Оновлення: `git pull && docker compose up -d --build`.
+- Ключ, домени й `NEXT_PUBLIC_*` вшиваються у вітрину: після їх зміни потрібен `--build`.
+- Склад додається імпортом CSV в адмінці. `seed` — лише для розробки, у production не запускати.
+- Резервна копія бази (файли з адмінки — у томі `uploads`):
+  `docker compose exec -T postgres pg_dump -U postgres medusa | gzip > backup.sql.gz`.
 
 ## Кошик і замовлення
 

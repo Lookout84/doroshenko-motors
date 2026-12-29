@@ -1,10 +1,9 @@
 import { ExecArgs } from '@medusajs/framework/types'
 import { ContainerRegistrationKeys, Modules, ProductStatus } from '@medusajs/framework/utils'
 import { createProductsWorkflow } from '@medusajs/medusa/core-flows'
+import { setupStore } from '../lib/store-setup'
 import { INVENTORY_MODULE } from '../modules/inventory'
 import InventoryModuleService from '../modules/inventory/service'
-import { SERVICE_MODULE } from '../modules/service'
-import ServiceModuleService from '../modules/service/service'
 import { VEHICLE_MODULE } from '../modules/vehicle'
 import VehicleModuleService from '../modules/vehicle/service'
 
@@ -48,14 +47,6 @@ type ItemData = {
   category?: string
   oem_numbers?: string[]
   compat_engine_codes: string[]
-}
-
-type ServiceData = {
-  title: string
-  slug: string
-  description?: string
-  price_from: number
-  duration_hours: number
 }
 
 const VEHICLES: VehicleData[] = [
@@ -408,54 +399,12 @@ const ITEMS: ItemData[] = [
   },
 ]
 
-const SERVICES: ServiceData[] = [
-  {
-    title: 'Заміна двигуна',
-    slug: 'zamena-dvyguna',
-    description: 'Заміна двигуна під ключ з гарантією на роботи.',
-    price_from: 400_000,
-    duration_hours: 16,
-  },
-  {
-    title: 'Заміна двигуна + діагностика',
-    slug: 'zamena-dvyguna-diagnostyka',
-    description: 'Заміна двигуна з повною комп’ютерною діагностикою.',
-    price_from: 550_000,
-    duration_hours: 20,
-  },
-]
-
 export default async function seed({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const remoteLink = container.resolve(ContainerRegistrationKeys.REMOTE_LINK)
 
-  // 1. Канал продажів за замовчуванням
-  const salesChannelService = container.resolve(Modules.SALES_CHANNEL)
-  let [salesChannel] = await salesChannelService.listSalesChannels({ name: 'Default' })
-  if (!salesChannel) {
-    salesChannel = await salesChannelService.createSalesChannels({
-      name: 'Default',
-    })
-  }
-
-  // 2. Регіон (Україна, UAH)
-  const regionService = container.resolve(Modules.REGION)
-  let [region] = await regionService.listRegions({ currency_code: 'uah' })
-  if (!region) {
-    region = await regionService.createRegions({
-      name: 'Ukraine',
-      currency_code: 'uah',
-      countries: ['ua'],
-    })
-  }
-
-  // 3. Дефолти магазину
-  const storeService = container.resolve(Modules.STORE)
-  const [store] = await storeService.listStores()
-  await storeService.updateStores(store.id, {
-    default_sales_channel_id: salesChannel.id,
-    default_region_id: region.id,
-  })
+  // 1–3. Канал продажів, регіон, послуги, ключ вітрини
+  const { salesChannelId } = await setupStore(container)
 
   // 4. Марки → моделі → покоління → модифікації
   const vehicleService = container.resolve(VEHICLE_MODULE) as VehicleModuleService
@@ -503,7 +452,7 @@ export default async function seed({ container }: ExecArgs) {
         prices: [{ currency_code: 'uah', amount: item.price }],
       },
     ],
-    sales_channels: [{ id: salesChannel.id }],
+    sales_channels: [{ id: salesChannelId }],
   }))
 
   const { result: products } = await createProductsWorkflow(container).run({
@@ -564,13 +513,5 @@ export default async function seed({ container }: ExecArgs) {
     }
   }
 
-  // 8. Послуги заміни двигуна
-  const serviceService = container.resolve(SERVICE_MODULE) as ServiceModuleService
-  for (const serviceData of SERVICES) {
-    await serviceService.createServices(serviceData)
-  }
-
-  logger.info(
-    `Seed завершено: ${VEHICLES.length} марок, ${ITEMS.length} товарів, ${SERVICES.length} послуг`
-  )
+  logger.info(`Seed завершено: ${VEHICLES.length} марок, ${ITEMS.length} товарів`)
 }
