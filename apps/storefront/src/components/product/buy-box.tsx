@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { PurchaseActions } from '@/components/cart/purchase-actions'
 import { NotifyForm } from '@/components/product/notify-form'
 import { ButtonLink } from '@/components/ui/button'
@@ -22,35 +23,25 @@ import { formatHryvnia } from '@/lib/format'
 
 interface BuyBoxProps {
   product: Product
+  /** Вартість доставки Новою поштою, грн. */
+  deliveryUah: number
 }
 
-function DeliveryBlock() {
+function DeliveryBlock({ costUah }: { costUah: number }) {
   return (
     <div className="mt-5 rounded-card bg-paper p-4">
-      <p className="text-[15px] font-semibold text-ink">{uk.product.deliveryTitle}</p>
-      <div className="mt-3 flex items-end gap-3">
-        <div className="flex-1">
-          <label htmlFor="delivery-city" className="block text-[13px] text-muted">
-            {uk.product.deliveryCity}
-          </label>
-          <select
-            id="delivery-city"
-            className="mt-1 h-11 w-full rounded-btn border border-field-border bg-card px-3 text-[14px] text-ink"
-            defaultValue=""
-          >
-            <option value="">{uk.product.deliveryCityPlaceholder}</option>
-            <option value="kyiv">Київ</option>
-            <option value="lviv">Львів</option>
-            <option value="odesa">Одеса</option>
-            <option value="dnipro">Дніпро</option>
-            <option value="kharkiv">Харків</option>
-          </select>
-        </div>
-        <p className="font-display pb-2 text-[20px] font-bold whitespace-nowrap text-ink">
-          {uk.product.deliveryCostLabel}
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[15px] font-semibold text-ink">{uk.product.deliveryTitle}</p>
+        <p className="font-display text-[20px] leading-none font-bold whitespace-nowrap text-ink">
+          {formatHryvnia(costUah)}
         </p>
       </div>
-      <p className="mt-2 text-[13px] leading-snug text-muted">{uk.product.deliveryNote}</p>
+      <p className="mt-2 text-[13px] leading-snug text-muted">
+        {uk.product.deliveryNote}{' '}
+        <Link href="/dostavka" className="text-ink underline underline-offset-2">
+          {uk.common.more}
+        </Link>
+      </p>
     </div>
   )
 }
@@ -82,14 +73,17 @@ function WarrantyPlate() {
         />
       </svg>
       <p className="text-[13px] leading-snug text-muted">
-        {interpolate(uk.product.warrantyNote, { days: site.warrantyDays })}
+        {interpolate(uk.product.warrantyNote, { days: site.warrantyDays })}{' '}
+        <Link href="/garantiya" className="text-ink underline underline-offset-2">
+          {uk.product.warrantyLink}
+        </Link>
       </p>
     </div>
   )
 }
 
 /** Блок покупки: статус, назва, ціна, кнопки, доставка, гарантія. */
-export function BuyBox({ product }: BuyBoxProps) {
+export function BuyBox({ product, deliveryUah }: BuyBoxProps) {
   const sold = product.status === 'sold'
   const title = productName(product)
   const shortTitle = `${productKind(product)} ${product.makeName}`
@@ -146,7 +140,7 @@ export function BuyBox({ product }: BuyBoxProps) {
             </p>
           </div>
 
-          <NotifyForm />
+          <NotifyForm handle={product.handle} />
 
           <ButtonLink
             href={`/dviguny${buildQuery({ ...DEFAULT_FILTERS, type: product.type, make: product.makeSlug })}`}
@@ -181,7 +175,7 @@ export function BuyBox({ product }: BuyBoxProps) {
             {interpolate(uk.product.reservationNote, { minutes: site.reservationMinutes })}
           </p>
 
-          <DeliveryBlock />
+          <DeliveryBlock costUah={deliveryUah} />
         </>
       )}
 

@@ -24,9 +24,25 @@ module.exports = defineConfig({
         },
       },
     },
+    {
+      // Фото й відео з адмінки. Локальні файли — для розробки й одного сервера.
+      resolve: '@medusajs/medusa/file',
+      options: {
+        providers: [
+          {
+            resolve: '@medusajs/medusa/file-local',
+            id: 'local',
+            options: {
+              backend_url: `${process.env.MEDUSA_BACKEND_URL ?? 'http://localhost:9000'}/static`,
+            },
+          },
+        ],
+      },
+    },
     { resolve: './src/modules/vehicle' },
     { resolve: './src/modules/inventory' },
     { resolve: './src/modules/service' },
     { resolve: './src/modules/purchase' },
+    { resolve: './src/modules/lead' },
   ],
 })

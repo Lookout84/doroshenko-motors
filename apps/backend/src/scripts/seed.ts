@@ -247,7 +247,6 @@ const ITEMS: ItemData[] = [
     power_hp: 105,
     mileage_km: 182_000,
     warranty_months: 3,
-    video_url: 'https://example.com/engine-cayc.mp4',
     compat_engine_codes: ['CAYC'],
   },
   {

@@ -39,6 +39,10 @@ export interface Product {
   mileageKm: number
   priceUah: number
   hasVideo: boolean
+  /** YouTube або пряме посилання на файл. */
+  videoUrl: string | null
+  /** Фото з адмінки, головне — перше. */
+  images: string[]
   inventoryNumber: string
   condition: string
   year: number

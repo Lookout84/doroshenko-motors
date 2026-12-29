@@ -52,6 +52,9 @@ export interface CatalogCard {
   mileageKm: number
   priceUah: number
   hasVideo: boolean
+  videoUrl: string | null
+  /** Фото з адмінки, головне — перше. */
+  images: string[]
   inventoryNumber: string
   condition: string
   year: number
@@ -182,6 +185,7 @@ interface RawProduct {
   handle: string
   description: string | null
   thumbnail: string | null
+  images?: Array<{ url: string; rank?: number | null }>
   stock_item: RawStockItem | null
   vehicle_modifications: RawModification[]
   variants: RawVariant[]
@@ -193,6 +197,8 @@ const PRODUCT_FIELDS = [
   'handle',
   'description',
   'thumbnail',
+  'images.url',
+  'images.rank',
   'stock_item.*',
   'variants.*',
   'variants.price_set.prices.*',
@@ -275,6 +281,13 @@ function collectCompatibleModels(modifications: RawModification[]): CompatibleMo
   return models
 }
 
+function collectImages(product: RawProduct): string[] {
+  const urls = [...(product.images ?? [])]
+    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+    .map((image) => image.url)
+  return [...new Set(product.thumbnail ? [product.thumbnail, ...urls] : urls)]
+}
+
 /** Перетворює рядок Medusa у картку каталогу; null — якщо товар без складської позиції. */
 export function toCatalogCard(product: RawProduct): CatalogCard | null {
   const stock = product.stock_item
@@ -316,6 +329,8 @@ export function toCatalogCard(product: RawProduct): CatalogCard | null {
     mileageKm: stock.mileage_km ?? 0,
     priceUah: priceKopiykas === null ? 0 : Math.round(priceKopiykas / 100),
     hasVideo: Boolean(stock.video_url),
+    videoUrl: stock.video_url,
+    images: collectImages(product),
     inventoryNumber: stock.inventory_number,
     condition: stock.condition ?? '',
     year: stock.donor_year ?? compatibleModels[0]?.yearFrom ?? 0,

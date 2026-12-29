@@ -148,6 +148,9 @@ vite.config.ts.timestamp-*
 # Turbo Repo
 .turbo
 
+# Medusa: файли, завантажені через адмінку
+apps/backend/static/
+
 # Medusa build output
 .medusa/
 

@@ -1,10 +1,11 @@
 import Link from 'next/link'
+import { ProductPhoto } from '@/components/media/product-photo'
 import { Badge } from '@/components/ui/badge'
 import { buttonClass } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
-import { mileageLabel, photoLabel, productHref, productSubtitle } from '@/lib/data'
+import { mileageLabel, productHref, productName, productSubtitle } from '@/lib/data'
 import type { Product } from '@/lib/data/types'
 import { formatHryvnia } from '@/lib/format'
 
@@ -22,10 +23,13 @@ export function ProductCard({ product, className }: ProductCardProps) {
         className
       )}
     >
-      <div className="flex h-[170px] items-center justify-center bg-placeholder md:h-[180px]">
-        <span className="text-[12px] font-medium tracking-[0.1em] text-muted-sold">
-          {photoLabel(product.type)}
-        </span>
+      <div className="relative flex h-[170px] items-center justify-center bg-placeholder md:h-[180px]">
+        <ProductPhoto
+          src={product.images[0]}
+          alt={productName(product)}
+          type={product.type}
+          sizes="(min-width: 1280px) 290px, (min-width: 640px) 50vw, 100vw"
+        />
       </div>
 
       <div className="flex flex-1 flex-col p-5">

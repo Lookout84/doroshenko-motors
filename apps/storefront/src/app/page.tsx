@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { ArrivalsSection } from '@/components/home/arrivals-section'
+import { CallbackSection } from '@/components/home/callback-section'
 import { Hero } from '@/components/home/hero'
 import { ReplacementBanner } from '@/components/home/replacement-banner'
 import { ServicesSection, serviceIcons } from '@/components/home/services-section'
@@ -79,6 +80,7 @@ export default async function HomePage() {
         ctaHref="/zamina-dviguna#booking"
         steps={uk.home.banner.steps}
       />
+      <CallbackSection />
     </PageShell>
   )
 }

@@ -11,8 +11,8 @@ const CATALOG_LINKS = [
 ]
 
 const CLIENT_LINKS = [
-  { label: uk.footer.warrantyAndReturn, href: '/#warranty' },
-  { label: uk.footer.deliveryAndPayment, href: '/#delivery' },
+  { label: uk.footer.warrantyAndReturn, href: '/garantiya' },
+  { label: uk.footer.deliveryAndPayment, href: '/dostavka' },
   { label: uk.nav.replacement, href: '/zamina-dviguna' },
 ]
 

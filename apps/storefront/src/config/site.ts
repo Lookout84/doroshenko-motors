@@ -14,6 +14,8 @@ export const site = {
     engines: '100+',
     gearboxes: '300+',
   },
+  /** true — тексти гарантії й доставки заповнено: сторінки потрапляють у пошук і sitemap. */
+  policiesReady: false as boolean,
   warrantyDays: 30,
   reservationMinutes: 30,
   replacementDays: 3,

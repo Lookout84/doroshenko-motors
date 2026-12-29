@@ -24,6 +24,8 @@ export function toProduct(dto: CatalogCardDto): Product {
     mileageKm: dto.mileageKm,
     priceUah: dto.priceUah,
     hasVideo: dto.hasVideo,
+    videoUrl: dto.videoUrl ?? null,
+    images: dto.images ?? [],
     inventoryNumber: dto.inventoryNumber,
     condition: dto.condition,
     year: dto.year,

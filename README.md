@@ -85,6 +85,7 @@ pnpm backend:dev
   `engine`/`gearbox`/`part`, дані донора.
 - `service` — послуга заміни двигуна `engine_service`.
 - `purchase` — замовлення `purchase_order` (знімок позицій, дані клієнта, сума).
+- `lead` — звернення з сайту: зворотний дзвінок і «Повідомити про надходження».
 
 Зв'язки: `Product ↔ StockItem` (1:1), `Product ↔ VehicleModification` (M2M — сумісність).
 
@@ -128,6 +129,24 @@ Storefront: `/dviguny` (каталог із фільтрами) та `/dviguny/:
 
 Storefront: форма запису на `/zamina-dviguna#booking`, проксі `POST /api/services/:slug/book`.
 Slug послуги — `replacementServiceSlug` у `src/config/site.ts`.
+
+## Звернення з сайту
+
+- `POST /store/leads` — `{ type: 'callback', customer_phone, customer_name? }` або
+  `{ type: 'restock', customer_phone, product_handle }`. Назву товару сервер бере з каталогу.
+
+Storefront: форма `/#callback` на головній і форма на сторінці проданої позиції, проксі
+`POST /api/leads`. Успіх показується лише після збереження.
+
+## Фото й відео
+
+- **Фото** — стандартний блок «Media» на сторінці товару в адмінці; головне фото (thumbnail)
+  іде першим. Без фото вітрина показує плейсхолдер.
+- **Відео запуску** — блок «Склад» на сторінці товару: посилання YouTube або файл.
+- Файли лежать у `apps/backend/static` (не в git), адреси будуються від `MEDUSA_BACKEND_URL`.
+  Для кількох серверів або хостингу без постійного диска потрібен S3-провайдер Medusa;
+  домен сховища вказати в `NEXT_PUBLIC_MEDIA_URL` вітрини.
+- Каталог кешується на 60 с, тому зміни з'являються на сайті приблизно за хвилину.
 
 ## Кошик і замовлення
 
@@ -183,6 +202,8 @@ Storefront: кошик у `localStorage` ([cart.ts](apps/storefront/src/lib/cart
 | `/dviguny/[make]`        | Каталог із зафіксованою маркою               |
 | `/dviguny/[make]/[slug]` | Картка позиції                               |
 | `/zamina-dviguna`        | Заміна двигуна, форма запису                 |
+| `/garantiya`             | Гарантія і повернення                        |
+| `/dostavka`              | Доставка і оплата                            |
 | `/koshyk`                | Кошик і оформлення замовлення                |
 | `/zamovlennya/[id]`      | Стан замовлення, повернення з LiqPay         |
 
@@ -202,6 +223,9 @@ Storefront: кошик у `localStorage` ([cart.ts](apps/storefront/src/lib/cart
 - **Підбір за VIN** — `src/lib/vin.ts` визначає лише марку (за WMI); сумісність підтверджує менеджер.
 - **Тексти й заглушки** — `src/config/site.ts` (телефон, місто, адреса, гарантія,
   ціни «від») і `src/i18n/uk.ts`; у JSX без хардкоду.
+- **Гарантія й доставка** — тексти в `uk.ts` (`warrantyPage`, `deliveryPage`), місця
+  `[У ДУЖКАХ]` заповнює власник. Доти сторінки мають `noindex` і їх немає в sitemap; після
+  заповнення — `policiesReady: true` у `site.ts`.
 - **Скриншоти для звірки** — `pnpm --filter @doroshenko-motors/storefront screenshots`
   (пари `slug=/path`, ширини 390 і 1360, файли в `docs/impl`), перевірка
   горизонтального скролу — `check:overflow`.
@@ -235,6 +259,9 @@ Admin API (`src/api/admin/`, захищені авторизацією адмі�
 - `GET /admin/service-bookings` — записи на сервіс (новіші перші), `?limit=`/`?offset=`,
   фільтр `?status=pending|confirmed|cancelled`.
 - `POST /admin/service-bookings/:id/status` — зміна статусу запису.
+- `GET /admin/leads` — звернення (новіші перші), `?limit=`/`?offset=`, `?status=new|done`.
+- `POST /admin/leads/:id/status` — `new` або `done`.
+- `POST /admin/stock-items/:id/video` — `{ video_url }`, `null` прибирає відео.
 - `POST /admin/stock-items/import` — імпорт складу з CSV (тіло `{ csv }`); наявні
   інвентарні номери пропускаються, помилки валідації повертаються з номером рядка.
 - `GET /admin/stock-items/export` — експорт складу: за замовчуванням `.xlsx`,
@@ -247,7 +274,8 @@ Admin API (`src/api/admin/`, захищені авторизацією адмі�
 
 Admin UI (`src/admin/`, авто-виявлення):
 
-- Widget на сторінці товару: інвентарний № і статус позиції.
+- Widget на сторінці товару: інвентарний №, статус позиції, відео запуску.
+- Сторінка «Звернення» (`/app/leads`): тема, клієнт, фільтр і зміна статусу.
 - Сторінка «Склад» (`/app/stock-items`): таблиця, фільтр за статусом, зміна статусу,
   колонка «Резерв до» (дата завершення + залишок хвилин, прострочені — червоним),
   кнопки «Експорт Excel»/«CSV» і «Переіндексувати пошук».

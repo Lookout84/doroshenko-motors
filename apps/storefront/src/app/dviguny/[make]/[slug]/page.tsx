@@ -8,6 +8,7 @@ import { DonorBlock, SpecTable, type SpecRow } from '@/components/product/spec-t
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Container } from '@/components/ui/container'
 import { uk } from '@/i18n/uk'
+import { getCheckoutOptions } from '@/lib/api'
 import {
   donorLabel,
   findProduct,
@@ -16,7 +17,6 @@ import {
   getSimilarProducts,
   mileageLabel,
   mileageValue,
-  photoLabel,
   productHref,
   productName,
   volumeLabel,
@@ -76,6 +76,7 @@ export async function generateMetadata(props: ProductPageProps): Promise<Metadat
       title: productName(product),
       description,
       type: 'website',
+      images: product.images.slice(0, 1),
       url: absoluteUrl(productHref(product)),
     },
   }
@@ -140,6 +141,7 @@ function ProductJsonLd({ product }: { product: Product }) {
     '@type': 'Product',
     name: productName(product),
     sku: product.inventoryNumber,
+    ...(product.images.length > 0 ? { image: product.images } : {}),
     brand: { '@type': 'Brand', name: product.makeName },
     description: [
       product.condition,
@@ -177,7 +179,7 @@ export default async function ProductPage(props: ProductPageProps) {
   const product = await loadProduct(props)
 
   const sold = product.status === 'sold'
-  const similar = await getSimilarProducts(product)
+  const [similar, options] = await Promise.all([getSimilarProducts(product), getCheckoutOptions()])
   const crumbs = [
     { label: uk.nav.home, href: '/' },
     { label: SECTION_LABELS[product.type], href: sectionHref(product.type) },
@@ -193,12 +195,14 @@ export default async function ProductPage(props: ProductPageProps) {
 
         <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(380px,1fr)_minmax(360px,480px)] lg:items-start lg:gap-10">
           <ProductGallery
-            photoLabel={photoLabel(product.type)}
-            hasVideo={product.hasVideo}
+            key={product.id}
+            type={product.type}
+            images={product.images}
+            videoUrl={product.videoUrl}
             sold={sold}
             productName={productName(product)}
           />
-          <BuyBox product={product} />
+          <BuyBox product={product} deliveryUah={options.novaPoshtaUah} />
         </div>
 
         {sold && (

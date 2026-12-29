@@ -16,6 +16,6 @@ export const navItems: NavItem[] = [
   { label: uk.nav.gearboxes, href: '/dviguny?type=gearbox', type: 'gearbox' },
   { label: uk.nav.parts, href: '/dviguny?type=part', type: 'part' },
   { label: uk.nav.replacement, href: '/zamina-dviguna' },
-  { label: uk.nav.warranty, href: '/#warranty' },
+  { label: uk.nav.warranty, href: '/garantiya' },
   { label: uk.nav.contacts, href: '/#contacts' },
 ]

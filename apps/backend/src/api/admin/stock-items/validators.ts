@@ -13,3 +13,13 @@ export const AdminStockItemsQuery = z.object({
 export const AdminUpdateStockItemStatus = z.object({
   status: z.enum(stockItemStatuses),
 })
+
+/** http(s)-посилання: YouTube або файл; null прибирає відео. */
+export const AdminUpdateStockItemVideo = z.object({
+  video_url: z
+    .string()
+    .trim()
+    .max(1000)
+    .regex(/^https?:\/\/\S+$/i, { message: 'Потрібне посилання http(s)' })
+    .nullable(),
+})

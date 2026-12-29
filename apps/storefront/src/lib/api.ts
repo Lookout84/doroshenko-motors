@@ -17,6 +17,9 @@ export interface CatalogCardDto {
   mileageKm: number
   priceUah: number
   hasVideo: boolean
+  // Можуть бути відсутні у відповіді, закешованій до появи цих полів
+  videoUrl?: string | null
+  images?: string[]
   inventoryNumber: string
   condition: string
   year: number

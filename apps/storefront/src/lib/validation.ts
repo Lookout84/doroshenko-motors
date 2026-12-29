@@ -8,12 +8,6 @@ export const phoneSchema = z
     message: 'phone',
   })
 
-export const notifySchema = z.object({
-  phone: phoneSchema,
-})
-
-export type NotifyInput = z.infer<typeof notifySchema>
-
 /** Сьогоднішня дата за годинником клієнта у форматі YYYY-MM-DD. */
 export function todayIso(): string {
   const now = new Date()

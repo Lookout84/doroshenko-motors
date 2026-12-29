@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next'
+import { site } from '@/config/site'
 import { getAllProducts, getFacets, productHref } from '@/lib/data'
 import { absoluteUrl } from '@/lib/site'
 
@@ -11,6 +12,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/dviguny'), changeFrequency: 'daily', priority: 0.9 },
     { url: absoluteUrl('/zamina-dviguna'), changeFrequency: 'weekly', priority: 0.8 },
   ]
+
+  if (site.policiesReady) {
+    for (const path of ['/garantiya', '/dostavka']) {
+      entries.push({ url: absoluteUrl(path), changeFrequency: 'monthly', priority: 0.4 })
+    }
+  }
 
   const [facets, products] = await Promise.all([getFacets('engine'), getAllProducts()])
 
