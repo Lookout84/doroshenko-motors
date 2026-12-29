@@ -1,171 +1,129 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
-import { ContainerRegistrationKeys } from '@medusajs/framework/utils'
-import { getDeliveryPrice, isDeliveryMethod } from '../../../lib/delivery'
-import { createLiqPayPayment, isLiqPayConfigured } from '../../../lib/payments/liqpay'
+import { ContainerRegistrationKeys, generateEntityId } from '@medusajs/framework/utils'
+import { getDeliveryPrice } from '../../../lib/delivery'
+import { PAYMENT_GRACE_MS, PAYMENT_TTL_MS, paymentFor } from '../../../lib/orders'
+import { isLiqPayConfigured } from '../../../lib/payments/liqpay'
+import { extractUahPrice } from '../../../lib/store-catalog'
 import { INVENTORY_MODULE } from '../../../modules/inventory'
-import InventoryModuleService from '../../../modules/inventory/service'
+import InventoryModuleService, { HoldConflictError } from '../../../modules/inventory/service'
 import { PURCHASE_MODULE } from '../../../modules/purchase'
 import PurchaseModuleService from '../../../modules/purchase/service'
-
-interface OrderBody {
-  customer_name?: unknown
-  customer_phone?: unknown
-  note?: unknown
-  items?: unknown
-  delivery?: unknown
-}
-
-interface OrderItemInput {
-  handle?: unknown
-}
-
-interface DeliveryInput {
-  method?: unknown
-  city?: unknown
-  branch?: unknown
-}
-
-interface RawPrice {
-  amount: number
-  currency_code: string
-}
-
-interface RawVariant {
-  price_set?: { prices?: RawPrice[] }
-}
+import { StoreCreateOrder } from './validators'
 
 interface RawProduct {
-  id: string
   title: string
   handle: string
-  variants?: RawVariant[]
-  stock_item?: RawStockItem
+  variants?: Array<{
+    id: string
+    price_set?: { prices?: Array<{ amount: number; currency_code: string }> }
+  }>
+  stock_item?: { id: string } | null
 }
 
-interface RawStockItem {
-  id: string
-  status: 'available' | 'reserved' | 'sold'
+interface ResolvedItem {
+  handle: string
+  title: string
+  price: number
+  stockItemId: string
+  token: string
 }
 
+/**
+ * Створює замовлення з позицій, зарезервованих цим покупцем (потрібні токени резерву).
+ * Позиції лише утримуються: проданими вони стають після оплати або підтвердження менеджером.
+ */
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
-  const body = (req.body ?? {}) as OrderBody
-
-  const customerName = typeof body.customer_name === 'string' ? body.customer_name.trim() : ''
-  const customerPhone = typeof body.customer_phone === 'string' ? body.customer_phone.trim() : ''
-  const note =
-    typeof body.note === 'string' && body.note.trim() !== '' ? body.note.trim() : undefined
-
-  const rawItems = Array.isArray(body.items) ? (body.items as OrderItemInput[]) : []
-  const handles = rawItems
-    .map((item) => (typeof item.handle === 'string' ? item.handle : ''))
-    .filter(Boolean)
-
-  if (!customerName || !customerPhone || handles.length === 0) {
-    res.status(400).json({ message: 'Заповніть ім’я, телефон і додайте товари' })
+  const parsed = StoreCreateOrder.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({
+      message: 'Перевірте дані замовлення',
+      errors: parsed.error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    })
     return
   }
+  const input = parsed.data
 
-  // Доставка
-  const delivery = (body.delivery ?? {}) as DeliveryInput
-  const deliveryMethod = isDeliveryMethod(delivery.method) ? delivery.method : 'pickup'
-  const deliveryCity =
-    typeof delivery.city === 'string' && delivery.city.trim() !== '' ? delivery.city.trim() : null
-  const deliveryBranch =
-    typeof delivery.branch === 'string' && delivery.branch.trim() !== ''
-      ? delivery.branch.trim()
-      : null
-
-  if (deliveryMethod === 'nova_poshta' && (!deliveryCity || !deliveryBranch)) {
-    res.status(400).json({ message: 'Для доставки Новою поштою вкажіть місто та відділення' })
+  const online = input.payment_method === 'online'
+  if (online && !isLiqPayConfigured()) {
+    res.status(400).json({ message: 'Онлайн-оплата зараз недоступна' })
     return
   }
-
-  const deliveryCostUah = getDeliveryPrice(deliveryMethod)
 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph<'product'>({
+    entity: 'product',
+    fields: ['title', 'handle', 'variants.id', 'variants.price_set.prices.*', 'stock_item.id'],
+    filters: { handle: input.items.map((item) => item.handle) },
+  })
+  const products = new Map(
+    (data as unknown as RawProduct[]).map((product) => [product.handle, product])
+  )
+
+  const resolved: ResolvedItem[] = []
+  for (const { handle, token } of input.items) {
+    const product = products.get(handle)
+    const price = extractUahPrice(product?.variants)
+    if (!product?.stock_item || price === null || price <= 0) {
+      res.status(409).json({ message: 'Позицію зараз не можна замовити', handle })
+      return
+    }
+    resolved.push({
+      handle,
+      title: product.title,
+      price,
+      stockItemId: product.stock_item.id,
+      token,
+    })
+  }
+
   const inventoryService = req.scope.resolve(INVENTORY_MODULE) as InventoryModuleService
-
-  // 1. Валідація: кожна позиція має бути зарезервована
-  const resolved: Array<{ handle: string; title: string; price: number; stockItemId: string }> = []
-
-  for (const handle of handles) {
-    const result = await query.graph<'product'>({
-      entity: 'product',
-      fields: ['id', 'title', 'handle', 'variants.price_set.prices.*', 'stock_item.*'],
-      filters: { handle },
-    })
-
-    const product = result.data[0] as unknown as RawProduct | undefined
-    const stockItem = product?.stock_item as RawStockItem | undefined
-
-    if (!product || !stockItem) {
-      res.status(404).json({ message: `Товар ${handle} не знайдено` })
-      return
-    }
-
-    if (stockItem.status !== 'reserved') {
-      res.status(409).json({ message: `Товар ${handle} не зарезервовано (можливо, резерв сплив)` })
-      return
-    }
-
-    const price =
-      product.variants?.[0]?.price_set?.prices?.find((p) => p.currency_code === 'uah')?.amount ?? 0
-
-    resolved.push({ handle, title: product.title, price, stockItemId: stockItem.id })
-  }
-
-  // 2. Перехід reserved → sold (атомарно)
-  for (const item of resolved) {
-    await inventoryService.updateStockItems({
-      selector: { id: item.stockItemId, status: 'reserved' },
-      data: { status: 'sold', reserved_until: null },
-    })
-  }
-
-  // 3. Запис замовлення
-  const itemsTotalUah = resolved.reduce((sum, item) => sum + item.price, 0)
-  const totalUah = itemsTotalUah + deliveryCostUah
   const purchaseService = req.scope.resolve(PURCHASE_MODULE) as PurchaseModuleService
 
-  const order = await purchaseService.createPurchaseOrders({
-    customer_name: customerName,
-    customer_phone: customerPhone,
-    note,
-    total_uah: totalUah,
-    delivery_method: deliveryMethod,
-    delivery_city: deliveryCity,
-    delivery_branch: deliveryBranch,
-    delivery_cost_uah: deliveryCostUah,
-    payment_status: 'pending',
-    items: resolved.map((item) => ({
-      handle: item.handle,
-      title: item.title,
-      price_uah: item.price,
-    })) as unknown as Record<string, unknown>,
-  })
-
-  // Оплата LiqPay (якщо сконфігуровано ключі)
-  const payment = isLiqPayConfigured()
-    ? createLiqPayPayment({
-        orderId: order.id,
-        amountKopiyky: totalUah,
-        description: `Замовлення ${order.id}`,
-        resultUrl: `${process.env.STORE_URL ?? 'http://localhost:3001'}/uk/order/result?order_id=${order.id}`,
-        serverUrl: `${process.env.MEDUSA_BACKEND_URL ?? 'http://localhost:9000'}/payment/liqpay/callback`,
-      })
+  const orderId = generateEntityId()
+  const paymentExpiresAt = online ? new Date(Date.now() + PAYMENT_TTL_MS) : null
+  const heldUntil = paymentExpiresAt
+    ? new Date(paymentExpiresAt.getTime() + PAYMENT_GRACE_MS)
     : null
 
-  res.status(201).json({
-    order: {
-      id: order.id,
-      total_uah: order.total_uah,
-      payment_status: order.payment_status,
-      delivery_method: order.delivery_method,
-      delivery_city: order.delivery_city,
-      delivery_branch: order.delivery_branch,
-      delivery_cost_uah: order.delivery_cost_uah,
-      customer_name: order.customer_name,
-    },
-    ...(payment ? { payment } : {}),
-  })
+  try {
+    await inventoryService.holdForOrder(orderId, resolved, heldUntil)
+  } catch (error) {
+    if (!(error instanceof HoldConflictError)) throw error
+    const conflict = resolved.find((item) => item.stockItemId === error.stockItemId)
+    res.status(409).json({
+      message: 'Резерв позиції сплив. Зарезервуйте її знову.',
+      handle: conflict?.handle,
+    })
+    return
+  }
+
+  const deliveryCost = getDeliveryPrice(input.delivery.method)
+  try {
+    const order = await purchaseService.createPurchaseOrders({
+      id: orderId,
+      customer_name: input.customer_name,
+      customer_phone: input.customer_phone,
+      note: input.note || null,
+      total_uah: resolved.reduce((sum, item) => sum + item.price, 0) + deliveryCost,
+      delivery_method: input.delivery.method,
+      delivery_city: input.delivery.method === 'nova_poshta' ? input.delivery.city : null,
+      delivery_branch: input.delivery.method === 'nova_poshta' ? input.delivery.branch : null,
+      delivery_cost_uah: deliveryCost,
+      payment_method: input.payment_method,
+      payment_expires_at: paymentExpiresAt,
+      items: resolved.map(({ handle, title, price }) => ({
+        handle,
+        title,
+        price_uah: price,
+      })) as unknown as Record<string, unknown>,
+    })
+    res.status(201).json({ order: { id: order.id }, payment: paymentFor(order) })
+  } catch (error) {
+    // Замовлення не збереглося — позиції не мають зависнути
+    await inventoryService.releaseForOrder(orderId)
+    throw error
+  }
 }

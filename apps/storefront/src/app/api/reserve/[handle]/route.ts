@@ -1,15 +1,23 @@
-import { NextResponse } from 'next/server'
+import { proxyStore } from '@/lib/medusa/proxy'
 
-export async function POST(_request: Request, context: { params: Promise<{ handle: string }> }) {
+interface ReserveContext {
+  params: Promise<{ handle: string }>
+}
+
+export async function POST(_request: Request, context: ReserveContext) {
   const { handle } = await context.params
-  const backendUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ?? 'http://localhost:9000'
-  const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? ''
-
-  const response = await fetch(`${backendUrl}/store/catalog/${handle}/reserve`, {
+  return proxyStore(`/store/catalog/${encodeURIComponent(handle)}/reserve`, {
     method: 'POST',
-    headers: publishableKey ? { 'x-publishable-api-key': publishableKey } : undefined,
+    touchesCatalog: true,
   })
+}
 
-  const body = await response.json().catch(() => ({}))
-  return NextResponse.json(body, { status: response.status })
+/** Зняття резерву: токен покупця передається заголовком x-reservation-token. */
+export async function DELETE(request: Request, context: ReserveContext) {
+  const { handle } = await context.params
+  return proxyStore(`/store/catalog/${encodeURIComponent(handle)}/reserve`, {
+    method: 'DELETE',
+    headers: { 'x-reservation-token': request.headers.get('x-reservation-token') ?? '' },
+    touchesCatalog: true,
+  })
 }

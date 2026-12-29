@@ -11,6 +11,7 @@ export * from './types'
 export function toProduct(dto: CatalogCardDto): Product {
   return {
     id: dto.id,
+    handle: dto.handle,
     type: dto.type,
     status: dto.status,
     makeSlug: dto.makeSlug,

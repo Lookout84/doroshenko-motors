@@ -108,11 +108,9 @@ erDiagram
 
 - `GET /store/catalog` — список позицій (фільтр `?type=engine|gearbox|part`).
 - `GET /store/catalog/:handle` — деталі позиції: атрибути, донор, сумісність.
-- `POST /store/catalog/:handle/reserve` — резервування позиції на 30 хв
-  (атомарно: лише якщо статус `available`; прострочені резерви знімає job
-  `expire-reservations`).
+- `POST /store/catalog/:handle/reserve` — резервування позиції (див. «Кошик і замовлення»).
 
-Storefront: `/uk/catalog` (каталог із фільтрами за типом) та `/uk/catalog/:handle`
+Storefront: `/dviguny` (каталог із фільтрами) та `/dviguny/:make/:code`
 (сторінка товару з атрибутами, донором і сумісністю).
 
 ## Послуги (заміна двигуна)
@@ -130,20 +128,32 @@ Slug послуги — `replacementServiceSlug` у `src/config/site.ts`.
 
 ## Кошик і замовлення
 
-Кожна позиція унікальна (залишок = 1), тому додавання до кошика одразу резервує її
-на 30 хв через `POST /store/catalog/:handle/reserve`. Оформлення замовлення переводить
-зарезервовані позиції у статус `sold` і створює `purchase_order`.
+Кожна позиція унікальна (залишок = 1), тому додавання до кошика одразу резервує її на 30 хв.
 
-- `POST /store/orders` — тіло: `{ customer_name, customer_phone, note?, items: [{ handle }], delivery? }`.
-  Валідує, що всі позиції зарезервовані, атомарно переводить `reserved → sold`,
-  зберігає знімок замовлення та доставку.
-- `GET /store/delivery-options` — способи доставки: `pickup` (самовивіз, 0 грн)
-  і `nova_poshta` (вантаж/палета, фіксована вартість — заглушка).
+- `POST /store/catalog/:handle/reserve` — резерв; повертає `token` і `reserved_until`.
+  Токен має лише покупець, у базі зберігається його SHA-256.
+- `DELETE /store/catalog/:handle/reserve` (заголовок `x-reservation-token`) — зняти резерв.
+- `POST /store/orders` — `{ customer_name, customer_phone, note?, items: [{ handle, token }],
+delivery: { method, city?, branch? }, payment_method: online|manager }`. Закріплює всі
+  позиції за замовленням або жодної; чужий чи прострочений резерв → 409 із `handle`.
+- `GET /store/orders/:id` — стан замовлення без персональних даних.
+- `GET /store/delivery-options` — способи доставки й `online_payment` (чи задано ключі LiqPay).
 
-Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk/cart` з формою
-оформлення та вибором доставки; проксі `POST /api/orders` і `GET /api/delivery-options`.
-Статус позиції відображається на сторінці товару: доступна → «У кошик», продана →
-«Продано», зарезервована → «Зарезервовано».
+Життєвий цикл (логіка — [orders.ts](apps/backend/src/lib/orders.ts)):
+
+| Статус замовлення | Позиції        | Коли                                                          |
+| ----------------- | -------------- | ------------------------------------------------------------- |
+| `new`             | утримуються    | оформлено; чекає менеджера або онлайн-оплати (60 хв)          |
+| `confirmed`       | `sold`         | оплату отримано або менеджер підтвердив                       |
+| `attention`       | як є           | сума не збіглася або оплата прийшла після зняття утримання    |
+| `cancelled`       | знов у продажу | скасував менеджер або минув час онлайн-оплати (+15 хв запасу) |
+
+Переходи статусів — одним SQL `UPDATE … WHERE … RETURNING` у сервісах модулів. Згенерований
+Medusa `updateStockItems({ selector })` спершу читає рядки, а потім пише, тому від
+одночасних покупців не захищає. Прострочене знімає job `expire-reservations` (кожні 5 хв).
+
+Storefront: кошик у `localStorage` ([cart.ts](apps/storefront/src/lib/cart.ts)), кошик з
+оформленням — `/koshyk`, результат — `/zamovlennya/:id`.
 
 ## Доставка
 
@@ -168,8 +178,10 @@ Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk
 | `/`                            | Головна (hero, форма підбору, секції)        |
 | `/dviguny`                     | Каталог: фільтри, сортування, пагінація, SEO |
 | `/dviguny/[make]`              | Каталог із зафіксованою маркою               |
-| `/dviguny/[make]/[engineCode]` | Картка позиції (у роботі, крок 3)            |
-| `/zamina-dviguna`              | Заміна двигуна (у роботі, крок 5)            |
+| `/dviguny/[make]/[engineCode]` | Картка позиції                               |
+| `/zamina-dviguna`              | Заміна двигуна, форма запису                 |
+| `/koshyk`                      | Кошик і оформлення замовлення                |
+| `/zamovlennya/[id]`            | Стан замовлення, повернення з LiqPay         |
 
 Архітектура нового дизайну:
 
@@ -195,8 +207,8 @@ Storefront: кошик у `localStorage` (`CartProvider`), сторінка `/uk
   (головна, каталог, товар, послуги, кошик).
 - [sitemap.ts](apps/storefront/src/app/sitemap.ts) — карта сайту нового дизайну:
   статичні сторінки, сторінки марок і всі картки позицій.
-- [robots.ts](apps/storefront/src/app/robots.ts) — `/robots.txt`: закрито `/uk/cart`
-  та `/api/`, вказано sitemap.
+- [robots.ts](apps/storefront/src/app/robots.ts) — `/robots.txt`: закрито `/api/`,
+  вказано sitemap; кошик і замовлення мають `noindex`.
 - Мікророзмітка JSON-LD `Product`/`Offer` на сторінці товару (наявність/ціна/SKU).
 - Продана позиція (`sold`) лишається в індексі та показує блок «Схожі товари»
   (внутрішні посилання, корисність сторінки).
@@ -222,6 +234,8 @@ Admin API (`src/api/admin/`, захищені авторизацією адмі�
 - `GET /admin/stock-items/export` — експорт складу: за замовчуванням `.xlsx`,
   `?format=csv` — CSV (колонки сумісні з імпортом: `price_uah` у гривнях,
   `compat_engine_codes` через `;`, плюс `status`/`reserved_until`).
+- `POST /admin/purchase-orders/:id/status` — `confirmed` (позиції → «Продано») або
+  `cancelled` (позиції → у продаж).
 - `GET /admin/purchase-orders/export` — експорт замовлень: `.xlsx` за замовчуванням,
   `?format=csv` — CSV (суми в гривнях, позиції через `;`, статус і дані оплати).
 
@@ -258,24 +272,27 @@ Medusa v2 не має офіційного провайдера Meilisearch (л�
 - Автоматична переіндексація: scheduled job `reindex-search` кожні 5 хв
   (`src/jobs/reindex-search.ts`) + кнопка «Переіндексувати пошук» на сторінці
   «Склад» в адмінці (`POST /admin/search/reindex`).
-- Storefront: поле пошуку в шапці → `/uk/search?q=…`.
+- Storefront: у новому дизайні пошук ще не підключено.
 
 Змінні середовища: `MEILISEARCH_HOST`, `MEILISEARCH_API_KEY`.
 
 ## Оплата (LiqPay)
 
-Інтеграція LiqPay через inline-віджет (`checkout.js`) + server-to-server callback.
+Інтеграція LiqPay через сторінку оплати (checkout) + server-to-server callback.
 
 - [liqpay.ts](apps/backend/src/lib/payments/liqpay.ts) — формування `data`/`signature`
   (base64-json + `sha1(private_key + data + private_key)`), перевірка підпису callback.
-- `POST /store/orders` — створює замовлення з `payment_status=pending`; якщо ключі
-  LiqPay задані, повертає `payment.data`/`payment.signature` для віджета.
-- `POST /payment/liqpay/callback` — публічний callback: перевірка підпису → `paid`/`failed`.
-- Storefront: віджет у кошику після оформлення, сторінка результату `/uk/order/result`.
+- `POST /store/orders` з `payment_method=online` повертає `payment.data`/`payment.signature`;
+  браузер POST-формою переходить на сторінку оплати LiqPay.
+- `POST /payment/liqpay/callback` — перевіряє підпис, суму й валюту. `success` → `paid`
+  і `confirmed`; `failure`/`error` → `failed` (можна оплатити ще раз); `reversed` → `refunded`;
+  проміжні статуси ігноруються. Повторні callback безпечні.
+- Після оплати LiqPay повертає клієнта на `/zamovlennya/:id`; сторінка сама чекає callback.
 
-Змінні середовища: `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY`, `LIQPAY_SANDBOX=1`
-(тестовий режим), `STORE_URL` (для `result_url`). Без ключів оплата вимкнена —
-замовлення оформляється без віджета.
+Змінні середовища: `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY`, `LIQPAY_SANDBOX=1` (тестові
+платежі зараховуються; у production прибрати), `STORE_URL` (для `result_url`),
+`MEDUSA_BACKEND_URL` (для callback, має бути доступний з інтернету). Без ключів онлайн-оплата
+вимкнена: замовлення оформлюється з узгодженням через менеджера.
 
 ## Примітки щодо Medusa v2
 

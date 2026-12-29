@@ -1,20 +1,30 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
-import { parseLiqPayCallback, verifyLiqPaySignature } from '../../../../lib/payments/liqpay'
+import { ContainerRegistrationKeys } from '@medusajs/framework/utils'
+import { completePaidOrder } from '../../../../lib/orders'
+import {
+  isLiqPayConfigured,
+  liqPayOutcome,
+  parseLiqPayCallback,
+  verifyLiqPaySignature,
+  type LiqPayCallbackPayload,
+} from '../../../../lib/payments/liqpay'
 import { PURCHASE_MODULE } from '../../../../modules/purchase'
 import PurchaseModuleService from '../../../../modules/purchase/service'
 
 // Публічний callback LiqPay (server-to-server), без авторизації Medusa.
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER)
   const body = (req.body ?? {}) as { data?: unknown; signature?: unknown }
   const data = typeof body.data === 'string' ? body.data : ''
   const signature = typeof body.signature === 'string' ? body.signature : ''
 
-  if (!data || !signature || !verifyLiqPaySignature(data, signature)) {
+  // Без ключів підпис рахувався б із порожнім секретом, тобто його міг би підробити будь-хто
+  if (!isLiqPayConfigured() || !data || !verifyLiqPaySignature(data, signature)) {
     res.status(400).send('Invalid signature')
     return
   }
 
-  let payload
+  let payload: LiqPayCallbackPayload
   try {
     payload = parseLiqPayCallback(data)
   } catch {
@@ -22,18 +32,31 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return
   }
 
-  const paid = payload.status === 'success' || payload.status === 'sandbox'
   const purchaseService = req.scope.resolve(PURCHASE_MODULE) as PurchaseModuleService
+  const [order] = await purchaseService.listPurchaseOrders({ id: String(payload.order_id) })
+  if (!order) {
+    logger.warn(`LiqPay: невідоме замовлення ${payload.order_id}`)
+    res.status(404).send('Unknown order')
+    return
+  }
 
-  await purchaseService.updatePurchaseOrders({
-    selector: { id: payload.order_id },
-    data: {
-      payment_status: paid ? 'paid' : 'failed',
-      payment_provider: 'liqpay',
-      payment_reference: payload.payment_id ?? null,
-      paid_at: paid ? new Date() : null,
-    },
-  })
+  const outcome = liqPayOutcome(payload.status)
+  const reference = payload.payment_id === undefined ? null : String(payload.payment_id)
+
+  if (outcome === 'paid') {
+    const amountMatches =
+      payload.currency === 'UAH' && Math.round(Number(payload.amount) * 100) === order.total_uah
+    if (!amountMatches) {
+      logger.error(
+        `LiqPay: сума ${payload.amount} ${payload.currency} не збігається із замовленням ${order.id}`
+      )
+      await purchaseService.transitionStatus(order.id, ['new', 'cancelled'], 'attention')
+    } else if ((await completePaidOrder(req.scope, order, reference)) === 'attention') {
+      logger.error(`LiqPay: замовлення ${order.id} оплачено, але його позиції вже недоступні`)
+    }
+  } else if (outcome !== 'pending') {
+    await purchaseService.recordPayment(order.id, outcome, reference)
+  }
 
   res.status(200).send('OK')
 }

@@ -6,50 +6,52 @@ import InventoryModuleService from '../../../../../modules/inventory/service'
 // Час резервування (хв) — дублює RESERVATION_TTL_MINUTES із packages/shared.
 const RESERVATION_TTL_MS = 30 * 60 * 1000
 
-interface LinkedStockItem {
-  id: string
-  status: 'available' | 'reserved' | 'sold'
-}
-
 interface ProductWithStock {
-  stock_item?: LinkedStockItem | null
+  stock_item?: { id: string } | null
 }
 
-export async function POST(req: MedusaRequest, res: MedusaResponse) {
+async function findStockItemId(req: MedusaRequest): Promise<string | null> {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const inventoryService = req.scope.resolve(INVENTORY_MODULE) as InventoryModuleService
-  const handle = req.params.id as string
-
   const result = await query.graph<'product'>({
     entity: 'product',
-    fields: ['id', 'stock_item.*'],
-    filters: { handle },
+    fields: ['id', 'stock_item.id'],
+    filters: { handle: req.params.id as string },
   })
-
   const product = result.data[0] as unknown as ProductWithStock | undefined
-  const stockItem = product?.stock_item
+  return product?.stock_item?.id ?? null
+}
 
-  if (!stockItem) {
+/** Резервує позицію на 30 хв. Токен потрібен для замовлення або зняття резерву. */
+export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  const stockItemId = await findStockItemId(req)
+  if (!stockItemId) {
     res.status(404).json({ message: 'Товар не знайдено' })
     return
   }
 
-  const reservedUntil = new Date(Date.now() + RESERVATION_TTL_MS)
-
-  // Атомарне резервування: оновлюємо лише якщо статус = available.
-  const updated = await inventoryService.updateStockItems({
-    selector: { id: stockItem.id, status: 'available' },
-    data: { status: 'reserved', reserved_until: reservedUntil },
-  })
-
-  if (updated.length === 0) {
+  const inventoryService = req.scope.resolve(INVENTORY_MODULE) as InventoryModuleService
+  const reservation = await inventoryService.reserveStockItem(stockItemId, RESERVATION_TTL_MS)
+  if (!reservation) {
     res.status(409).json({ message: 'Позицію вже зарезервовано або продано' })
     return
   }
 
   res.json({
-    reserved: true,
-    reserved_until: reservedUntil.toISOString(),
-    stock_item_id: stockItem.id,
+    token: reservation.token,
+    reserved_until: reservation.reservedUntil.toISOString(),
   })
+}
+
+/** Знімає резерв; потрібен заголовок x-reservation-token з токеном покупця. */
+export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
+  const token = req.headers['x-reservation-token']
+  const stockItemId = await findStockItemId(req)
+  if (!stockItemId || typeof token !== 'string') {
+    res.status(404).json({ message: 'Резерв не знайдено' })
+    return
+  }
+
+  const inventoryService = req.scope.resolve(INVENTORY_MODULE) as InventoryModuleService
+  const released = await inventoryService.releaseReservation(stockItemId, token)
+  res.json({ released })
 }

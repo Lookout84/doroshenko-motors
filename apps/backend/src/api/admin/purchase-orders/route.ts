@@ -14,6 +14,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     limit: asString(req.query.limit),
     offset: asString(req.query.offset),
     payment_status: asString(req.query.payment_status),
+    status: asString(req.query.status),
   })
 
   if (!parsed.success) {
@@ -23,7 +24,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   const take = parsed.data.limit ?? 50
   const skip = parsed.data.offset ?? 0
-  const filters = parsed.data.payment_status ? { payment_status: parsed.data.payment_status } : {}
+  const { payment_status, status } = parsed.data
+  const filters = {
+    ...(payment_status ? { payment_status } : {}),
+    ...(status ? { status } : {}),
+  }
 
   const purchaseService = req.scope.resolve(PURCHASE_MODULE) as PurchaseModuleService
 

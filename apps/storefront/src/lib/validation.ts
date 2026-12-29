@@ -74,3 +74,36 @@ export function invalidBookingFields(input: unknown): BookingField[] {
   }
   return fields
 }
+
+/** Оформлення замовлення: місто й відділення потрібні лише для Нової пошти. */
+export const checkoutSchema = z
+  .object({
+    name: z.string().trim().min(2),
+    phone: phoneSchema,
+    delivery: z.enum(['pickup', 'nova_poshta']),
+    city: z.string().trim(),
+    branch: z.string().trim(),
+    note: z.string().trim(),
+  })
+  // when: перевіряємо адресу, навіть якщо ім'я чи телефон теж некоректні
+  .refine((value) => value.delivery === 'pickup' || value.city !== '', {
+    path: ['city'],
+    when: () => true,
+  })
+  .refine((value) => value.delivery === 'pickup' || value.branch !== '', {
+    path: ['branch'],
+    when: () => true,
+  })
+
+export type CheckoutField = 'name' | 'phone' | 'city' | 'branch'
+
+const CHECKOUT_FIELDS: readonly CheckoutField[] = ['name', 'phone', 'city', 'branch']
+
+/** Поля оформлення, які не пройшли валідацію. */
+export function invalidCheckoutFields(input: z.input<typeof checkoutSchema>): CheckoutField[] {
+  const parsed = checkoutSchema.safeParse(input)
+  if (parsed.success) return []
+  return CHECKOUT_FIELDS.filter((field) =>
+    parsed.error.issues.some((issue) => issue.path[0] === field)
+  )
+}

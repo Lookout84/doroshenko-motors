@@ -24,6 +24,7 @@ export interface GearboxInfo {
  */
 export interface Product {
   id: string
+  handle: string
   type: ProductType
   status: ProductStatus
   /** Slug марки для чистого шляху /dviguny/[make]/[engineCode]. */

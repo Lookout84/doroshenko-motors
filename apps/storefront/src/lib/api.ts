@@ -69,3 +69,53 @@ export const getCatalogFacets = cache(async (type?: ProductType): Promise<Catalo
   if (type) params.set('type', type)
   return fetchJson<CatalogFacetsDto>('/store/catalog/facets', params)
 })
+
+export interface CheckoutOptions {
+  /** Вартість доставки Новою поштою, грн. */
+  novaPoshtaUah: number
+  onlinePayment: boolean
+}
+
+export interface OrderDto {
+  id: string
+  status: 'new' | 'confirmed' | 'attention' | 'cancelled'
+  /** Суми замовлення — у копійках. */
+  items: Array<{ handle: string; title: string; price_uah: number }>
+  total_uah: number
+  delivery_method: 'pickup' | 'nova_poshta'
+  delivery_cost_uah: number
+  payment_method: 'online' | 'manager'
+  payment_status: 'pending' | 'paid' | 'failed' | 'refunded'
+}
+
+export interface OrderResponse {
+  order: OrderDto
+  payment: { data: string; signature: string } | null
+}
+
+export async function getCheckoutOptions(): Promise<CheckoutOptions> {
+  const response = await fetch(storeUrl('/store/delivery-options'), {
+    headers: STORE_HEADERS,
+    cache: 'no-store',
+  })
+  if (!response.ok) throw new Error(`Medusa API ${response.status} /store/delivery-options`)
+  const body = (await response.json()) as {
+    options: Array<{ id: string; price_uah: number }>
+    online_payment: boolean
+  }
+  const novaPoshta = body.options.find((option) => option.id === 'nova_poshta')
+  return {
+    novaPoshtaUah: Math.round((novaPoshta?.price_uah ?? 0) / 100),
+    onlinePayment: body.online_payment,
+  }
+}
+
+export async function getOrder(id: string): Promise<OrderResponse | null> {
+  const response = await fetch(storeUrl(`/store/orders/${encodeURIComponent(id)}`), {
+    headers: STORE_HEADERS,
+    cache: 'no-store',
+  })
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`Medusa API ${response.status} /store/orders`)
+  return (await response.json()) as OrderResponse
+}

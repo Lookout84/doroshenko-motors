@@ -7,6 +7,7 @@ interface StockItem {
   inventory_number: string
   status: 'available' | 'reserved' | 'sold'
   reserved_until: string | null
+  order_id: string | null
   type: 'engine' | 'gearbox' | 'part'
   price_uah: number | null
   product_handle: string
@@ -104,12 +105,17 @@ const StockItemsPage = () => {
   }, [fetchItems])
 
   async function changeStatus(id: string, status: string) {
-    await fetch(`/admin/stock-items/${id}/status`, {
+    setReindexMessage(null)
+    const response = await fetch(`/admin/stock-items/${id}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ status }),
     })
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { message?: string }
+      setReindexMessage(body.message ?? 'Не вдалося змінити статус')
+    }
     await fetchItems(filter)
   }
 
@@ -227,6 +233,8 @@ const StockItemsPage = () => {
                     </Badge>
                     <select
                       value={item.status}
+                      disabled={item.order_id !== null}
+                      title={item.order_id ? 'Статус керується замовленням' : undefined}
                       onChange={(event) => changeStatus(item.id, event.target.value)}
                       className="mt-1 block rounded-md border border-zinc-300 px-2 py-1 text-sm"
                     >
@@ -242,7 +250,7 @@ const StockItemsPage = () => {
                       </Text>
                     ) : (
                       <Text size="small" className="text-ui-fg-muted">
-                        —
+                        {item.order_id ? 'За замовленням' : '—'}
                       </Text>
                     )}
                   </Table.Cell>

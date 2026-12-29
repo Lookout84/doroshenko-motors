@@ -1,10 +1,11 @@
+import { PurchaseActions } from '@/components/cart/purchase-actions'
 import { NotifyForm } from '@/components/product/notify-form'
 import { ButtonLink } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { site } from '@/config/site'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
-import { fuelLabel, mileageValue, volumeLabel } from '@/lib/data'
+import { fuelLabel, mileageValue, productHref, volumeLabel } from '@/lib/data'
 import type { Product } from '@/lib/data/types'
 import { interpolate } from '@/lib/format'
 import { formatHryvnia } from '@/lib/format'
@@ -151,18 +152,15 @@ export function BuyBox({ product }: BuyBoxProps) {
         </>
       ) : (
         <>
-          <ButtonLink href="#order" variant="accent" size="lg" className="mt-5 w-full">
-            {uk.product.addToCart}
-          </ButtonLink>
-
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href="#order" variant="outline" size="lg" className="flex-1">
-              {uk.product.buyOneClick}
-            </ButtonLink>
-            <ButtonLink href="/zamina-dviguna#booking" variant="ink" size="lg" className="flex-1">
-              {uk.product.orderWithInstall}
-            </ButtonLink>
-          </div>
+          <PurchaseActions
+            product={{
+              handle: product.handle,
+              title: `${uk.cart.itemTypes[product.type]} ${product.makeName} ${product.engineCode}`,
+              href: productHref(product),
+              priceUah: product.priceUah,
+            }}
+            reserved={product.status === 'reserved'}
+          />
 
           <p className="mt-4 text-[13px] leading-snug text-muted">
             {interpolate(uk.product.reservationNote, { minutes: site.reservationMinutes })}

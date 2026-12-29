@@ -1,15 +1,9 @@
 import { z } from '@medusajs/framework/zod'
+import { phoneSchema } from '../../../../../lib/phone'
 
 export const engineSources = ['buy-from-us', 'bring-own'] as const
 
 const MIN_VEHICLE_YEAR = 1950
-
-/** Приводить український номер до вигляду +380XXXXXXXXX. */
-const phone = z
-  .string()
-  .transform((value) => value.replace(/[\s()-]/g, ''))
-  .refine((value) => /^(?:\+?38)?0\d{9}$/.test(value), { message: 'Некоректний телефон' })
-  .transform((value) => `+38${value.slice(-10)}`)
 
 /** Дата YYYY-MM-DD, не раніше сьогодні (за UTC, щоб не відхилити «сьогодні» за Києвом). */
 const preferredDate = z
@@ -28,7 +22,7 @@ const preferredDate = z
 
 export const StoreCreateServiceBooking = z.object({
   customer_name: z.string().trim().min(2, { message: 'Вкажіть ім’я' }).max(100),
-  customer_phone: phone,
+  customer_phone: phoneSchema,
   preferred_date: preferredDate,
   vehicle_make: z.string().trim().min(1, { message: 'Вкажіть марку авто' }).max(100),
   vehicle_model: z.string().trim().min(1, { message: 'Вкажіть модель' }).max(100),

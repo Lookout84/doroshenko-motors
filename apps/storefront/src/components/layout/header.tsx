@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { CartLink } from '@/components/cart/cart-link'
 import { ActiveNavList } from '@/components/layout/active-nav-list'
 import { Logo } from '@/components/layout/logo'
 import { MobileMenu } from '@/components/layout/mobile-menu'
@@ -43,13 +44,17 @@ export function Header({ variant = 'page' }: HeaderProps) {
             {site.phoneLabel}
           </a>
 
-          {isHome && (
-            <span className="hidden xl:inline-flex">
-              <ButtonLink href="/#callback" variant="accent" size="sm">
-                {uk.common.callback}
-              </ButtonLink>
-            </span>
-          )}
+          <CartLink
+            fallback={
+              isHome && (
+                <span className="hidden xl:inline-flex">
+                  <ButtonLink href="/#callback" variant="accent" size="sm">
+                    {uk.common.callback}
+                  </ButtonLink>
+                </span>
+              )
+            }
+          />
 
           <MobileMenu items={navItems} showCallback={isHome} />
         </div>

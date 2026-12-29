@@ -13,6 +13,7 @@ interface OrderItemSnapshot {
 const HEADER: string[] = [
   'created_at',
   'order_id',
+  'status',
   'customer_name',
   'customer_phone',
   'total_uah',
@@ -20,6 +21,7 @@ const HEADER: string[] = [
   'delivery_city',
   'delivery_branch',
   'delivery_cost_uah',
+  'payment_method',
   'payment_status',
   'payment_provider',
   'payment_reference',
@@ -50,6 +52,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     rows.push([
       order.created_at ? new Date(order.created_at).toISOString() : '',
       order.id,
+      order.status,
       order.customer_name,
       order.customer_phone,
       kopiykyToHryvnia(order.total_uah),
@@ -57,6 +60,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       order.delivery_city ?? '',
       order.delivery_branch ?? '',
       kopiykyToHryvnia(order.delivery_cost_uah),
+      order.payment_method,
       order.payment_status,
       order.payment_provider ?? '',
       order.payment_reference ?? '',

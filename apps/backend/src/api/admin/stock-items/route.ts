@@ -25,6 +25,7 @@ interface RawStockItem {
   inventory_number: string
   status: StockStatus
   reserved_until: string | null
+  order_id: string | null
   type: StockType
   condition: string | null
   donor_make: string | null
@@ -41,6 +42,7 @@ interface AdminStockItemDto {
   inventory_number: string
   status: StockStatus
   reserved_until: string | null
+  order_id: string | null
   type: StockType
   condition: string | null
   donor_make: string | null
@@ -94,6 +96,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     inventory_number: item.inventory_number,
     status: item.status,
     reserved_until: item.reserved_until,
+    order_id: item.order_id,
     type: item.type,
     condition: item.condition,
     donor_make: item.donor_make,

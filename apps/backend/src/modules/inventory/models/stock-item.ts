@@ -5,6 +5,10 @@ export const StockItem = model.define('stock_item', {
   inventory_number: model.text().unique(),
   status: model.enum(['available', 'reserved', 'sold']).default('available'),
   reserved_until: model.dateTime().nullable(),
+  // SHA-256 токена резерву: сам токен має лише покупець, який зарезервував позицію.
+  reservation_token_hash: model.text().nullable(),
+  // Замовлення, яке утримує або викупило позицію.
+  order_id: model.text().nullable(),
   type: model.enum(['engine', 'gearbox', 'part']),
   condition: model.text().nullable(),
   // Донор

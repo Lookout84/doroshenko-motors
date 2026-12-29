@@ -14,22 +14,26 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   const status = parsed.data.status
   const id = req.params.id as string
-
   const inventoryService = req.scope.resolve(INVENTORY_MODULE) as InventoryModuleService
 
-  const updated = await inventoryService.updateStockItems({
-    selector: { id },
-    data: {
-      status,
-      reserved_until: status === 'reserved' ? new Date(Date.now() + RESERVATION_TTL_MS) : null,
-      sold_at: status === 'sold' ? new Date() : null,
-    },
-  })
+  const updated = await inventoryService.setStatusManually(
+    id,
+    status,
+    status === 'reserved' ? new Date(Date.now() + RESERVATION_TTL_MS) : null
+  )
+  const [item] = await inventoryService.listStockItems({ id })
 
-  if (updated.length === 0) {
+  if (!item) {
     res.status(404).json({ message: 'Позицію не знайдено' })
     return
   }
+  if (!updated) {
+    res.status(409).json({
+      message:
+        'Позиція належить замовленню. Підтвердьте або скасуйте його на сторінці «Замовлення».',
+    })
+    return
+  }
 
-  res.json({ item: updated[0] })
+  res.json({ item })
 }
