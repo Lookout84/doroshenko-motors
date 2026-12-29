@@ -7,8 +7,10 @@ import { WhySection } from '@/components/home/why-section'
 import { PageShell } from '@/components/layout/page-shell'
 import { site } from '@/config/site'
 import { uk } from '@/i18n/uk'
-import { getAllProducts } from '@/lib/data'
+import { getArrivals } from '@/lib/data'
 import { formatHryvnia, interpolate } from '@/lib/format'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: { absolute: 'Doroshenko Motors — контрактні двигуни та КПП' },
@@ -16,14 +18,8 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 }
 
-/** Чотири картки «Нових надходжень» за макетом: N47D20, CAYC, K9K, DQ200. */
-const ARRIVAL_IDS = ['bmw-n47d20', 'vw-cayc', 'renault-k9k', 'vw-dq200']
-
-export default function HomePage() {
-  const all = getAllProducts()
-  const arrivals = ARRIVAL_IDS.map((id) => all.find((product) => product.id === id)).filter(
-    (product): product is NonNullable<typeof product> => Boolean(product)
-  )
+export default async function HomePage() {
+  const arrivals = await getArrivals()
 
   const services = [
     {

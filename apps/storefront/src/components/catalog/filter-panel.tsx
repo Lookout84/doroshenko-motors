@@ -1,12 +1,14 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { uk } from '@/i18n/uk'
+import type { CatalogFacetsDto } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { countMatches, getAllProducts, getMakes, getModels, getYears } from '@/lib/data'
+import { toCatalogParams } from '@/lib/catalog-query'
 import type { Fuel } from '@/lib/data/types'
 import { FUEL_OPTIONS, VOLUME_OPTIONS, hasAnyFilter, type CatalogFilters } from '@/lib/filters'
 import { interpolate, plural } from '@/lib/format'
+import { STORE_HEADERS, storeUrl } from '@/lib/medusa/config'
 
 const FIELD =
   'h-12 w-full appearance-none rounded-btn border border-field-border bg-card px-3 text-[15px] text-ink'
@@ -158,29 +160,61 @@ function Chip({
 interface FilterPanelProps {
   variant: 'sidebar' | 'sheet'
   filters: CatalogFilters
+  facets: CatalogFacetsDto
+  /** Кількість збігів для поточних (застосованих) фільтрів — з серверної сторінки. */
+  initialCount: number
   onApply: (next: CatalogFilters) => void
   onReset: () => void
   /** Викликається у шторці після застосування, щоб закрити її. */
   onApplied?: () => void
 }
 
-const PRODUCTS = getAllProducts()
-
 /**
  * Єдина логіка фільтрів для сайдбара й мобільної шторки.
  * Компонент контрольований ззовні лише початковим станом: батько передає
  * `key={buildQuery(filters)}`, тому при зміні URL чернетка перестворюється.
+ * Опції селектів приходять із бекенду, а кількість збігів для чернетки
+ * запитується у /store/catalog (perPage=1) з дебаунсом.
  */
-export function FilterPanel({ variant, filters, onApply, onReset, onApplied }: FilterPanelProps) {
+export function FilterPanel({
+  variant,
+  filters,
+  facets,
+  initialCount,
+  onApply,
+  onReset,
+  onApplied,
+}: FilterPanelProps) {
   const baseId = useId()
   const [draft, setDraft] = useState<CatalogFilters>(filters)
+  const [draftCount, setDraftCount] = useState(initialCount)
 
-  const makes = getMakes(PRODUCTS)
-  const models = getModels(draft.make, PRODUCTS)
-  const years = getYears(PRODUCTS)
+  const makes = facets.makes
+  const models = draft.make ? (facets.modelsByMake[draft.make] ?? []) : []
+  const years = facets.years
 
-  // Лічильник рахуємо локально для чернетки, щоб кнопка не брехала до застосування.
-  const draftCount = countMatches(draft, PRODUCTS)
+  useEffect(() => {
+    const controller = new AbortController()
+    const params = toCatalogParams(draft, { perPage: 1, page: 1 })
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(storeUrl('/store/catalog', params), {
+          headers: STORE_HEADERS,
+          signal: controller.signal,
+        })
+        if (!response.ok) return
+        const data = (await response.json()) as { total: number }
+        if (!controller.signal.aborted) setDraftCount(data.total)
+      } catch {
+        // Запит скасовано або бекенд недоступний — лишаємо попередній лічильник
+      }
+    }, 200)
+
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [draft])
 
   function update(patch: Partial<CatalogFilters>) {
     setDraft((prev) => ({ ...prev, ...patch, page: 1 }))

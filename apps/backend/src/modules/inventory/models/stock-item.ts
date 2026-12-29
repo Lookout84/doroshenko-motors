@@ -12,6 +12,9 @@ export const StockItem = model.define('stock_item', {
   donor_model: model.text().nullable(),
   donor_year: model.number().nullable(),
   donor_vin: model.text().nullable(),
+  donor_country: model.text().nullable(),
+  equipment: model.array().nullable(),
+  sold_at: model.dateTime().nullable(),
   // Engine
   engine_code: model.text().nullable(),
   volume_cc: model.number().nullable(),

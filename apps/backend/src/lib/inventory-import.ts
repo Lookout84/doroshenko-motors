@@ -11,9 +11,9 @@ import VehicleModuleService from '../modules/vehicle/service'
  *
  * Колонки (перший рядок — заголовок, порядок довільний):
  *   inventory_number,type,title,price_uah,condition,donor_make,donor_model,
- *   donor_year,donor_vin,engine_code,volume_cc,fuel,power_hp,mileage_km,
+ *   donor_year,donor_vin,donor_country,engine_code,volume_cc,fuel,power_hp,mileage_km,
  *   warranty_months,gearbox_type,gearbox_code,gears_count,drive_type,
- *   category,oem_numbers,compat_engine_codes
+ *   category,oem_numbers,equipment,compat_engine_codes
  *
  * Примітки:
  *   - type: engine | gearbox | part
@@ -21,7 +21,7 @@ import VehicleModuleService from '../modules/vehicle/service'
  *   - fuel: petrol | diesel | hybrid | electric | gas
  *   - gearbox_type: manual | automatic | robot | cvt
  *   - drive_type: fwd | rwd | awd
- *   - oem_numbers, compat_engine_codes: списки через ';'
+ *   - oem_numbers, equipment, compat_engine_codes: списки через ';'
  *   - compat_engine_codes: коди двигунів модифікацій, з якими зв'язати товар
  */
 
@@ -47,6 +47,8 @@ export interface InventoryRow {
   donor_model?: string
   donor_year?: number
   donor_vin?: string
+  donor_country?: string
+  equipment?: string[]
   engine_code?: string
   volume_cc?: number
   fuel?: Fuel
@@ -186,6 +188,8 @@ export function parseInventoryCsv(text: string): InventoryRow[] {
       donor_model: clean(get('donor_model')),
       donor_year: toInt(get('donor_year')),
       donor_vin: clean(get('donor_vin')),
+      donor_country: clean(get('donor_country')),
+      equipment: toList(get('equipment')),
       engine_code: clean(get('engine_code')),
       volume_cc: toInt(get('volume_cc')),
       fuel: asEnum(get('fuel'), FUELS),
@@ -279,6 +283,8 @@ export async function importInventoryRows(
       donor_model: item.donor_model,
       donor_year: item.donor_year,
       donor_vin: item.donor_vin,
+      donor_country: item.donor_country,
+      equipment: item.equipment,
       engine_code: item.engine_code,
       volume_cc: item.volume_cc,
       fuel: item.fuel,

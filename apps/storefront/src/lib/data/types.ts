@@ -1,6 +1,6 @@
 export type ProductType = 'engine' | 'gearbox' | 'part'
 export type ProductStatus = 'available' | 'reserved' | 'sold'
-export type Fuel = 'diesel' | 'petrol' | 'hybrid' | 'gas'
+export type Fuel = 'diesel' | 'petrol' | 'hybrid' | 'gas' | 'electric'
 export type DriveType = 'fwd' | 'rwd' | 'awd'
 export type GearboxType = 'manual' | 'automatic' | 'robot' | 'cvt'
 

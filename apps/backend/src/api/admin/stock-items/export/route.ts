@@ -26,6 +26,9 @@ interface RawStockItem {
   donor_model: string | null
   donor_year: number | null
   donor_vin: string | null
+  donor_country: string | null
+  equipment: string[] | null
+  sold_at: string | null
   engine_code: string | null
   volume_cc: number | null
   fuel: string | null
@@ -58,6 +61,7 @@ const HEADER: string[] = [
   'donor_model',
   'donor_year',
   'donor_vin',
+  'donor_country',
   'engine_code',
   'volume_cc',
   'fuel',
@@ -70,6 +74,7 @@ const HEADER: string[] = [
   'drive_type',
   'category',
   'oem_numbers',
+  'equipment',
   'compat_engine_codes',
 ]
 
@@ -122,6 +127,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       item.donor_model,
       item.donor_year,
       item.donor_vin,
+      item.donor_country,
       item.engine_code,
       item.volume_cc,
       item.fuel,
@@ -134,6 +140,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       item.drive_type,
       item.category,
       item.oem_numbers?.join(';') ?? '',
+      item.equipment?.join(';') ?? '',
       compatCodes,
     ])
   }

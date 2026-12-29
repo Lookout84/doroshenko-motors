@@ -22,6 +22,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     data: {
       status,
       reserved_until: status === 'reserved' ? new Date(Date.now() + RESERVATION_TTL_MS) : null,
+      sold_at: status === 'sold' ? new Date() : null,
     },
   })
 

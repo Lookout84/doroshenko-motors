@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { FilterPanel } from '@/components/catalog/filter-panel'
 import { uk } from '@/i18n/uk'
+import type { CatalogFacetsDto } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { buildQuery, countActiveFilters, type CatalogFilters } from '@/lib/filters'
 
@@ -35,11 +36,13 @@ function CloseIcon() {
 
 interface FilterSheetProps {
   filters: CatalogFilters
+  facets: CatalogFacetsDto
+  resultCount: number
   className?: string
 }
 
 /** Кнопка «Фільтри (N)» + нижня шторка з фільтрами (mobile < 768). */
-export function FilterSheet({ filters, className }: FilterSheetProps) {
+export function FilterSheet({ filters, facets, resultCount, className }: FilterSheetProps) {
   const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -171,6 +174,8 @@ export function FilterSheet({ filters, className }: FilterSheetProps) {
                 key={buildQuery(filters)}
                 variant="sheet"
                 filters={filters}
+                facets={facets}
+                initialCount={resultCount}
                 onApply={apply}
                 onReset={reset}
                 onApplied={close}

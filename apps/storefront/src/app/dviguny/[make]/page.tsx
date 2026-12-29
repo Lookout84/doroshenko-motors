@@ -10,9 +10,11 @@ import { PageShell } from '@/components/layout/page-shell'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Container } from '@/components/ui/container'
 import { uk } from '@/i18n/uk'
-import { filterProducts, getMakes } from '@/lib/data'
+import { filterProducts, getFacets } from '@/lib/data'
 import { parseFilters, type SearchParamsLike } from '@/lib/filters'
 import { interpolate, plural } from '@/lib/format'
+
+export const dynamic = 'force-dynamic'
 
 interface MakePageProps {
   params: Promise<{ make: string }>
@@ -21,7 +23,8 @@ interface MakePageProps {
 
 export async function generateMetadata({ params }: MakePageProps): Promise<Metadata> {
   const { make } = await params
-  const makeName = getMakes().find((entry) => entry.slug === make)?.name
+  const facets = await getFacets()
+  const makeName = facets.makes.find((entry) => entry.slug === make)?.name
   if (!makeName) {
     return { title: uk.catalog.notFound, robots: { index: false, follow: true } }
   }
@@ -35,13 +38,13 @@ export async function generateMetadata({ params }: MakePageProps): Promise<Metad
 /** Каталог із зафіксованою маркою — чистий шлях без дублювання марки в query. */
 export default async function MakePage({ params, searchParams }: MakePageProps) {
   const { make } = await params
-  const makeName = getMakes().find((entry) => entry.slug === make)?.name
+  const filters = { ...parseFilters(await searchParams), make }
+  const [result, facets] = await Promise.all([filterProducts(filters), getFacets(filters.type)])
+  const makeName = facets.makes.find((entry) => entry.slug === make)?.name
+
   if (!makeName) {
     notFound()
   }
-
-  const filters = { ...parseFilters(await searchParams), make }
-  const result = filterProducts(filters)
 
   return (
     <PageShell>
@@ -68,17 +71,17 @@ export default async function MakePage({ params, searchParams }: MakePageProps) 
 
         <div className="mt-6 flex gap-8">
           <aside className="hidden w-[280px] shrink-0 md:block">
-            <FilterSidebar filters={filters} />
+            <FilterSidebar filters={filters} facets={facets} resultCount={result.total} />
           </aside>
 
           <div className="min-w-0 flex-1">
             <div className="mt-1 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="flex items-center gap-3 md:hidden">
-                <FilterSheet filters={filters} />
+                <FilterSheet filters={filters} facets={facets} resultCount={result.total} />
                 <SortSelect filters={filters} className="flex-1" />
               </div>
 
-              <FilterChips filters={filters} className="md:min-w-0" />
+              <FilterChips filters={filters} makes={facets.makes} className="md:min-w-0" />
 
               <SortSelect filters={filters} className="hidden shrink-0 md:block" />
             </div>

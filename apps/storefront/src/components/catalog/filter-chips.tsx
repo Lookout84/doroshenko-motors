@@ -3,7 +3,6 @@
 import { usePathname, useRouter } from 'next/navigation'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
-import { getMakes } from '@/lib/data'
 import { buildQuery, type CatalogFilters } from '@/lib/filters'
 
 interface ChipDescriptor {
@@ -12,9 +11,12 @@ interface ChipDescriptor {
   next: CatalogFilters
 }
 
-function buildChips(filters: CatalogFilters): ChipDescriptor[] {
+function buildChips(
+  filters: CatalogFilters,
+  makes: ReadonlyArray<{ slug: string; name: string }>
+): ChipDescriptor[] {
   const chips: ChipDescriptor[] = []
-  const makeName = getMakes().find((make) => make.slug === filters.make)?.name
+  const makeName = makes.find((make) => make.slug === filters.make)?.name
 
   if (filters.make) {
     chips.push({
@@ -95,14 +97,15 @@ function CloseIcon() {
 
 interface FilterChipsProps {
   filters: CatalogFilters
+  makes: ReadonlyArray<{ slug: string; name: string }>
   className?: string
 }
 
 /** Активні фільтри чипами; клік по чипу знімає фільтр одразу. */
-export function FilterChips({ filters, className }: FilterChipsProps) {
+export function FilterChips({ filters, makes, className }: FilterChipsProps) {
   const router = useRouter()
   const pathname = usePathname()
-  const chips = buildChips(filters)
+  const chips = buildChips(filters, makes)
 
   if (chips.length === 0) {
     return null

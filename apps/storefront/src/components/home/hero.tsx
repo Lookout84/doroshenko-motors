@@ -2,6 +2,7 @@ import { EngineFinderForm } from '@/components/home/engine-finder-form'
 import { Container } from '@/components/ui/container'
 import { site } from '@/config/site'
 import { uk } from '@/i18n/uk'
+import { getFacets } from '@/lib/data'
 import { interpolate } from '@/lib/format'
 
 const STATS = [
@@ -11,7 +12,9 @@ const STATS = [
 ]
 
 /** Hero головної: заголовок, лічильники та форма підбору двигуна. */
-export function Hero() {
+export async function Hero() {
+  const facets = await getFacets('engine')
+
   return (
     <section className="bg-ink py-12 md:py-22">
       <Container className="grid items-center gap-10 lg:grid-cols-[minmax(340px,1fr)_minmax(360px,440px)] lg:gap-14">
@@ -42,7 +45,7 @@ export function Hero() {
           </dl>
         </div>
 
-        <EngineFinderForm />
+        <EngineFinderForm facets={facets} />
       </Container>
     </section>
   )

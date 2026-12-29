@@ -32,6 +32,8 @@ type ItemData = {
   donor_model?: string
   donor_year?: number
   donor_vin?: string
+  donor_country?: string
+  equipment?: string[]
   engine_code?: string
   volume_cc?: number
   fuel?: Fuel
@@ -217,6 +219,17 @@ const VEHICLES: VehicleData[] = [
     ],
   },
 ]
+
+const EQUIPMENT: Record<'engine' | 'gearbox' | 'part', string[]> = {
+  engine: [
+    'Двигун у зборі',
+    'Навісне обладнання: впускний і випускний колектори, ТНВД, форсунки',
+    'Гарантійний талон',
+    'Відео запуску й фото перед відправкою',
+  ],
+  gearbox: ['КПП у зборі', 'Без помилок по діагностиці', 'Гарантійний талон'],
+  part: ['Перевірена деталь', 'Гарантійний талон'],
+}
 
 const ITEMS: ItemData[] = [
   {
@@ -513,6 +526,8 @@ export default async function seed({ container }: ExecArgs) {
       donor_model: item.donor_model,
       donor_year: item.donor_year,
       donor_vin: item.donor_vin,
+      donor_country: item.donor_country ?? 'Німеччина',
+      equipment: item.equipment ?? EQUIPMENT[item.type],
       engine_code: item.engine_code,
       volume_cc: item.volume_cc,
       fuel: item.fuel,

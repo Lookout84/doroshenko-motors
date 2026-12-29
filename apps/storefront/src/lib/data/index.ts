@@ -1,12 +1,38 @@
+import type { CatalogCardDto, CatalogFacetsDto, CatalogListResponse } from '@/lib/api'
+import { getCatalog, getCatalogFacets } from '@/lib/api'
+import { toCatalogParams } from '@/lib/catalog-query'
+import { PAGE_SIZE, type CatalogFilters } from '@/lib/filters'
 import { uk } from '@/i18n/uk'
-import { PAGE_SIZE, type CatalogFilters, type SortKey } from '@/lib/filters'
-import { products } from './mock'
 import type { Product, ProductType } from './types'
 
 export * from './types'
-export { products }
 
-/** Ціна в гривнях у форматі каталогу. */
+/** Картка Medusa → контракт Product, з яким працюють компоненти. */
+export function toProduct(dto: CatalogCardDto): Product {
+  return {
+    id: dto.id,
+    type: dto.type,
+    status: dto.status,
+    makeSlug: dto.makeSlug,
+    makeName: dto.makeName,
+    engineCode: dto.engineCode,
+    volumeCc: dto.volumeCc,
+    fuel: dto.fuel,
+    powerHp: dto.powerHp,
+    mileageKm: dto.mileageKm,
+    priceUah: dto.priceUah,
+    hasVideo: dto.hasVideo,
+    inventoryNumber: dto.inventoryNumber,
+    condition: dto.condition,
+    year: dto.year,
+    donor: dto.donor,
+    equipment: dto.equipment,
+    gearbox: dto.gearbox,
+    partCategory: dto.partCategory,
+    soldAt: dto.soldAt,
+  }
+}
+
 export function productHref(product: Product): string {
   return `/dviguny/${product.makeSlug}/${product.engineCode}`
 }
@@ -51,96 +77,6 @@ export function photoLabel(type: ProductType): string {
   return uk.catalog.photoLabels[type]
 }
 
-export function getAllProducts(): Product[] {
-  return products
-}
-
-export function getProduct(makeSlug: string, engineCode: string): Product | null {
-  return (
-    products.find(
-      (product) =>
-        product.makeSlug === makeSlug &&
-        product.engineCode.toLowerCase() === engineCode.toLowerCase()
-    ) ?? null
-  )
-}
-
-/** Схожі позиції того самого типу, спершу доступні. */
-export function getSimilarProducts(product: Product, limit = 3): Product[] {
-  return products
-    .filter((entry) => entry.id !== product.id && entry.type === product.type)
-    .sort((a, b) => Number(a.status !== 'available') - Number(b.status !== 'available'))
-    .slice(0, limit)
-}
-
-export function getMakes(
-  productsList: Product[] = products
-): Array<{ slug: string; name: string }> {
-  const map = new Map<string, string>()
-  for (const product of productsList) {
-    map.set(product.makeSlug, product.makeName)
-  }
-  return [...map]
-    .map(([slug, name]) => ({ slug, name }))
-    .sort((a, b) => a.name.localeCompare(b.name))
-}
-
-export function getModels(
-  makeSlug: string | undefined,
-  productsList: Product[] = products
-): string[] {
-  if (!makeSlug) return []
-  return [
-    ...new Set(productsList.filter((p) => p.makeSlug === makeSlug).map((p) => p.donor.model)),
-  ].sort((a, b) => a.localeCompare(b))
-}
-
-export function getYears(productsList: Product[] = products): number[] {
-  return [...new Set(productsList.map((product) => product.year))].sort((a, b) => b - a)
-}
-
-function matchesFilters(product: Product, filters: CatalogFilters, ignoreType = false): boolean {
-  if (!ignoreType && product.type !== filters.type) return false
-  if (filters.make && product.makeSlug !== filters.make) return false
-  if (filters.model && product.donor.model !== filters.model) return false
-  if (filters.year && product.year !== filters.year) return false
-
-  if (filters.volumes.length > 0) {
-    const liters = product.volumeCc / 1000
-    const matchesVolume = filters.volumes.some(
-      (option) => Math.abs(liters - Number.parseFloat(option)) < 0.05
-    )
-    if (!matchesVolume) return false
-  }
-
-  if (filters.fuels.length > 0) {
-    if (!product.fuel || !filters.fuels.includes(product.fuel)) return false
-  }
-
-  if (filters.priceFrom && product.priceUah < filters.priceFrom) return false
-  if (filters.priceTo && product.priceUah > filters.priceTo) return false
-  if (filters.mileageTo && product.mileageKm > filters.mileageTo * 1000) return false
-  if (filters.hasVideo && !product.hasVideo) return false
-  if (filters.inStockOnly && product.status !== 'available') return false
-
-  return true
-}
-
-function sortProducts(list: Product[], sort: SortKey): Product[] {
-  const sorted = [...list]
-  switch (sort) {
-    case 'price-asc':
-      return sorted.sort((a, b) => a.priceUah - b.priceUah)
-    case 'price-desc':
-      return sorted.sort((a, b) => b.priceUah - a.priceUah)
-    case 'mileage-asc':
-      return sorted.sort((a, b) => a.mileageKm - b.mileageKm)
-    case 'newest':
-    default:
-      return sorted.sort((a, b) => b.year - a.year || a.priceUah - b.priceUah)
-  }
-}
-
 export interface CatalogResult {
   items: Product[]
   total: number
@@ -148,33 +84,90 @@ export interface CatalogResult {
   pageCount: number
 }
 
-/** Застосовує фільтри, сортування й пагінацію. */
-export function filterProducts(
-  filters: CatalogFilters,
-  productsList: Product[] = products
-): CatalogResult {
-  const matched = sortProducts(
-    productsList.filter((product) => matchesFilters(product, filters)),
-    filters.sort
-  )
-  const pageCount = Math.max(1, Math.ceil(matched.length / PAGE_SIZE))
-  const page = Math.min(Math.max(filters.page, 1), pageCount)
-  const start = (page - 1) * PAGE_SIZE
-
+function mapResult(response: CatalogListResponse): CatalogResult {
   return {
-    items: matched.slice(start, start + PAGE_SIZE),
-    total: matched.length,
-    page,
-    pageCount,
+    items: response.items.map(toProduct),
+    total: response.total,
+    page: response.page,
+    pageCount: response.pageCount,
   }
 }
 
-/**
- * Кількість збігів без пагінації — для кнопки «Показати N двигунів»
- * і лічильника в шапці каталогу.
- */
-export function countMatches(filters: CatalogFilters, productsList: Product[] = products): number {
-  return productsList.filter((product) => matchesFilters(product, filters)).length
+/** Каталог із фільтрами, сортуванням і пагінацією — усе рахує бекенд. */
+export async function filterProducts(filters: CatalogFilters): Promise<CatalogResult> {
+  const response = await getCatalog(toCatalogParams(filters, { perPage: PAGE_SIZE }))
+  return mapResult(response)
+}
+
+/** Усі позиції (для sitemap): обходить пагінацію бекенду. */
+export async function getAllProducts(): Promise<Product[]> {
+  const perPage = 200
+  const collected: Product[] = []
+  let page = 1
+  let pageCount = 1
+
+  do {
+    const params = new URLSearchParams({
+      perPage: String(perPage),
+      page: String(page),
+      sort: 'newest',
+    })
+    const response = await getCatalog(params)
+    collected.push(...response.items.map(toProduct))
+    pageCount = response.pageCount
+    page += 1
+  } while (page <= pageCount)
+
+  return collected
+}
+
+/** Позиція за чистим шляхом /dviguny/[make]/[engineCode]. */
+export async function getProduct(makeSlug: string, engineCode: string): Promise<Product | null> {
+  const params = new URLSearchParams({
+    make: makeSlug,
+    code: engineCode,
+    sort: 'newest',
+    perPage: '10',
+  })
+  const response = await getCatalog(params)
+  const match =
+    response.items.find(
+      (item) =>
+        item.makeSlug === makeSlug && item.engineCode.toLowerCase() === engineCode.toLowerCase()
+    ) ??
+    response.items.find((item) => item.engineCode.toLowerCase() === engineCode.toLowerCase()) ??
+    response.items[0]
+
+  return match ? toProduct(match) : null
+}
+
+/** Схожі позиції того самого типу, спершу доступні. */
+export async function getSimilarProducts(product: Product, limit = 3): Promise<Product[]> {
+  const params = new URLSearchParams({
+    type: product.type,
+    exclude: product.id,
+    sort: 'newest',
+    perPage: '30',
+  })
+  const response = await getCatalog(params)
+  return response.items
+    .map(toProduct)
+    .sort((a, b) => Number(a.status !== 'available') - Number(b.status !== 'available'))
+    .slice(0, limit)
+}
+
+/** Опції фільтрів (марки, моделі, роки) з бекенду. */
+export async function getFacets(type?: ProductType): Promise<CatalogFacetsDto> {
+  return getCatalogFacets(type)
+}
+
+/** «Нові надходження» для головної: останні 3 двигуни + 1 КПП. */
+export async function getArrivals(): Promise<Product[]> {
+  const [engines, gearboxes] = await Promise.all([
+    getCatalog(new URLSearchParams({ type: 'engine', sort: 'newest', perPage: '3', page: '1' })),
+    getCatalog(new URLSearchParams({ type: 'gearbox', sort: 'newest', perPage: '1', page: '1' })),
+  ])
+  return [...engines.items, ...gearboxes.items].map(toProduct)
 }
 
 /** Номери боків пагінації з многоточієм: [1, 2, '…', 12]. */

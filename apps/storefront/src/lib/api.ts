@@ -1,129 +1,71 @@
 import { cache } from 'react'
+import type { DriveType, Fuel, GearboxType, ProductStatus, ProductType } from '@/lib/data/types'
+import { STORE_HEADERS, storeUrl } from '@/lib/medusa/config'
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ?? 'http://localhost:9000'
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? ''
-
-export type CatalogType = 'engine' | 'gearbox' | 'part'
-export type StockStatus = 'available' | 'reserved' | 'sold'
-
-export interface CatalogListItem {
+export interface CatalogCardDto {
   id: string
   handle: string
-  title: string
-  type: CatalogType
-  status: StockStatus
-  inventory_number: string
-  price_uah: number | null
-  spec: string | null
+  type: ProductType
+  status: ProductStatus
+  makeSlug: string
+  makeName: string
+  engineCode: string
+  volumeCc: number
+  fuel: Fuel | null
+  powerHp: number | null
+  mileageKm: number
+  priceUah: number
+  hasVideo: boolean
+  inventoryNumber: string
+  condition: string
+  year: number
+  donor: {
+    make: string
+    model: string
+    year: number
+    vin: string
+    country: string
+  }
+  equipment: string[]
+  gearbox?: { type: GearboxType; gears: number; drive: DriveType }
+  partCategory?: string
+  soldAt?: string
+  reservedUntil?: string | null
 }
 
-export interface CompatibilityEntry {
-  modification: string
-  engine_code: string | null
-  generation: string
-  generation_years: string | null
-  model: string
-  make: string
+export interface CatalogListResponse {
+  items: CatalogCardDto[]
+  total: number
+  page: number
+  pageCount: number
 }
 
-export interface StockDetail {
-  inventory_number: string
-  status: StockStatus
-  reserved_until: string | null
-  type: CatalogType
-  condition: string | null
-  donor_make: string | null
-  donor_model: string | null
-  donor_year: number | null
-  donor_vin: string | null
-  engine_code: string | null
-  volume_cc: number | null
-  fuel: string | null
-  power_hp: number | null
-  mileage_km: number | null
-  warranty_months: number | null
-  video_url: string | null
-  gearbox_type: string | null
-  gearbox_code: string | null
-  gears_count: number | null
-  drive_type: string | null
-  category: string | null
-  oem_numbers: string[] | null
+export interface CatalogFacetsDto {
+  makes: Array<{ slug: string; name: string }>
+  modelsByMake: Record<string, string[]>
+  years: number[]
 }
 
-export interface CatalogDetail {
-  id: string
-  handle: string
-  title: string
-  description: string | null
-  thumbnail: string | null
-  price_uah: number | null
-  stock: StockDetail
-  compatibility: CompatibilityEntry[]
-}
+/** Кеш даних каталогу: 60 с; узгоджується зі сторінками, які читають цей шар. */
+const CATALOG_REVALIDATE_SECONDS = 60
 
-async function fetchJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${BACKEND_URL}${path}`, {
-    headers: PUBLISHABLE_KEY ? { 'x-publishable-api-key': PUBLISHABLE_KEY } : undefined,
-    cache: 'no-store',
+async function fetchJson<T>(path: string, params?: URLSearchParams): Promise<T> {
+  const response = await fetch(storeUrl(path, params), {
+    headers: STORE_HEADERS,
+    next: { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ['catalog'] },
   })
   if (!response.ok) {
-    throw new Error(`Medusa API ${response.status}`)
+    throw new Error(`Medusa API ${response.status} ${path}`)
   }
   return (await response.json()) as T
 }
 
-export const getCatalog = cache(async (type?: CatalogType): Promise<CatalogListItem[]> => {
-  const query = type ? `?type=${type}` : ''
-  const data = await fetchJson<{ items: CatalogListItem[] }>(`/store/catalog${query}`)
-  return data.items
-})
+export const getCatalog = cache(async (params: URLSearchParams): Promise<CatalogListResponse> =>
+  fetchJson<CatalogListResponse>('/store/catalog', params)
+)
 
-export const getCatalogItem = cache(async (handle: string): Promise<CatalogDetail | null> => {
-  try {
-    const data = await fetchJson<{ item: CatalogDetail }>(`/store/catalog/${handle}`)
-    return data.item
-  } catch {
-    return null
-  }
-})
-
-export interface SearchItem {
-  handle: string
-  title: string
-  spec: string | null
-  type: CatalogType
-  status: StockStatus
-  inventory_number: string
-  price_uah: number | null
-}
-
-export const searchCatalog = cache(async (q: string, type?: CatalogType): Promise<SearchItem[]> => {
-  const params = new URLSearchParams({ q })
+export const getCatalogFacets = cache(async (type?: ProductType): Promise<CatalogFacetsDto> => {
+  const params = new URLSearchParams()
   if (type) params.set('type', type)
-  const data = await fetchJson<{ items: SearchItem[] }>(`/store/search?${params.toString()}`)
-  return data.items
-})
-
-export interface ServiceDetail {
-  id: string
-  slug: string
-  title: string
-  description: string | null
-  price_from: number
-  duration_hours: number
-}
-
-export const getServices = cache(async (): Promise<ServiceDetail[]> => {
-  const data = await fetchJson<{ services: ServiceDetail[] }>('/store/services')
-  return data.services
-})
-
-export const getService = cache(async (slug: string): Promise<ServiceDetail | null> => {
-  try {
-    const data = await fetchJson<{ service: ServiceDetail }>(`/store/services/${slug}`)
-    return data.service
-  } catch {
-    return null
-  }
+  return fetchJson<CatalogFacetsDto>('/store/catalog/facets', params)
 })

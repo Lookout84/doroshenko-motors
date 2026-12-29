@@ -89,6 +89,7 @@ export const uk = {
         vin: '17 символів',
         code: 'Наприклад, N47D20',
       },
+      engineOption: '{volume} л · {fuel}',
       submit: 'Показати двигуни',
       hint: 'Не знаєте, що підібрати? Надішліть VIN, і ми підберемо варіант.',
     },
@@ -196,6 +197,7 @@ export const uk = {
       petrol: 'Бензин',
       hybrid: 'Гібрид',
       gas: 'Газ / бензин',
+      electric: 'Електро',
     },
   },
   sort: {

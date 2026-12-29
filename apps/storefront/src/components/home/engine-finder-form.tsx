@@ -3,10 +3,25 @@
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { uk } from '@/i18n/uk'
+import type { CatalogFacetsDto } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { engineOptions, vehicleMakes, vehicleYears } from '@/lib/data/vehicles'
+import { interpolate } from '@/lib/format'
 
 type FinderTab = 'car' | 'vin' | 'code'
+
+const ENGINE_OPTIONS: ReadonlyArray<{ volume: string; fuel: 'diesel' | 'petrol' }> = [
+  { volume: '1.5', fuel: 'diesel' },
+  { volume: '1.6', fuel: 'diesel' },
+  { volume: '2.0', fuel: 'diesel' },
+  { volume: '2.0', fuel: 'petrol' },
+  { volume: '2.1', fuel: 'diesel' },
+  { volume: '3.0', fuel: 'diesel' },
+  { volume: '3.0', fuel: 'petrol' },
+]
+
+interface EngineFinderFormProps {
+  facets: CatalogFacetsDto
+}
 
 const TABS: Array<{ id: FinderTab; label: string }> = [
   { id: 'car', label: uk.home.finder.tabs.car },
@@ -19,7 +34,7 @@ const FIELD =
 const LABEL = 'block text-[13px] text-muted'
 
 /** Форма підбору двигуна у hero: вкладки «За авто / За VIN / За кодом». */
-export function EngineFinderForm() {
+export function EngineFinderForm({ facets }: EngineFinderFormProps) {
   const router = useRouter()
   const baseId = useId()
   const [tab, setTab] = useState<FinderTab>('car')
@@ -30,7 +45,7 @@ export function EngineFinderForm() {
   const [vin, setVin] = useState('')
   const [code, setCode] = useState('')
 
-  const models = vehicleMakes.find((item) => item.slug === make)?.models ?? []
+  const models = make ? (facets.modelsByMake[make] ?? []) : []
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -39,7 +54,11 @@ export function EngineFinderForm() {
       if (make) params.set('make', make)
       if (model) params.set('model', model)
       if (year) params.set('year', year)
-      if (engine) params.set('engine', engine)
+      if (engine) {
+        const [volume, fuel] = engine.split('|')
+        if (volume) params.set('volume', volume)
+        if (fuel) params.set('fuel', fuel)
+      }
     } else if (tab === 'vin' && vin.trim()) {
       params.set('vin', vin.trim())
     } else if (tab === 'code' && code.trim()) {
@@ -97,7 +116,7 @@ export function EngineFinderForm() {
                 }}
               >
                 <option value="">{uk.home.finder.placeholders.make}</option>
-                {vehicleMakes.map((item) => (
+                {facets.makes.map((item) => (
                   <option key={item.slug} value={item.slug}>
                     {item.name}
                   </option>
@@ -136,7 +155,7 @@ export function EngineFinderForm() {
                 onChange={(event) => setYear(event.target.value)}
               >
                 <option value="">{uk.home.finder.placeholders.year}</option>
-                {vehicleYears.map((item) => (
+                {facets.years.map((item) => (
                   <option key={item} value={item}>
                     {item}
                   </option>
@@ -155,11 +174,17 @@ export function EngineFinderForm() {
                 onChange={(event) => setEngine(event.target.value)}
               >
                 <option value="">{uk.home.finder.placeholders.engine}</option>
-                {engineOptions.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
+                {ENGINE_OPTIONS.map((item) => {
+                  const value = `${item.volume}|${item.fuel}`
+                  return (
+                    <option key={value} value={value}>
+                      {interpolate(uk.home.finder.engineOption, {
+                        volume: item.volume,
+                        fuel: uk.filters.fuels[item.fuel].toLowerCase(),
+                      })}
+                    </option>
+                  )
+                })}
               </select>
             </div>
           </div>

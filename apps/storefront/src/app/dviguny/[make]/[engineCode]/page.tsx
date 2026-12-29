@@ -26,13 +26,16 @@ interface ProductPageProps {
   params: Promise<{ make: string; engineCode: string }>
 }
 
+// Дані позиції читаються з Medusa Store API на кожен запит
+export const dynamic = 'force-dynamic'
+
 function productTitle(product: Product): string {
   return `Двигун ${product.makeName} ${product.engineCode}`
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { make, engineCode } = await params
-  const product = getProduct(make, engineCode)
+  const product = await getProduct(make, engineCode)
 
   if (!product) {
     return { title: uk.product.notFound, robots: { index: false, follow: true } }
@@ -141,13 +144,13 @@ function ProductJsonLd({ product }: { product: Product }) {
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { make, engineCode } = await params
-  const product = getProduct(make, engineCode)
+  const product = await getProduct(make, engineCode)
   if (!product) {
     notFound()
   }
 
   const sold = product.status === 'sold'
-  const similar = getSimilarProducts(product)
+  const similar = await getSimilarProducts(product)
   const crumbs = [
     { label: uk.nav.home, href: '/' },
     { label: uk.nav.engines, href: '/dviguny' },
