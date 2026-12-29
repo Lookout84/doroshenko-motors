@@ -1,35 +1,24 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { SERVICE_MODULE } from '../../../../../modules/service'
 import ServiceModuleService from '../../../../../modules/service/service'
+import { StoreCreateServiceBooking } from './validators'
 
-interface BookBody {
-  customer_name?: unknown
-  customer_phone?: unknown
-  preferred_date?: unknown
-  note?: unknown
-}
-
+/** Заявка на запис: контакти клієнта, авто, бажана дата та джерело двигуна. */
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  const parsed = StoreCreateServiceBooking.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({
+      message: 'Перевірте дані заявки',
+      errors: parsed.error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    })
+    return
+  }
+
   const serviceService = req.scope.resolve(SERVICE_MODULE) as ServiceModuleService
   const slug = req.params.slug as string
-  const body = (req.body ?? {}) as BookBody
-
-  const customerName = typeof body.customer_name === 'string' ? body.customer_name.trim() : ''
-  const customerPhone = typeof body.customer_phone === 'string' ? body.customer_phone.trim() : ''
-  const preferredDateRaw = typeof body.preferred_date === 'string' ? body.preferred_date : ''
-  const note =
-    typeof body.note === 'string' && body.note.trim() !== '' ? body.note.trim() : undefined
-
-  if (!customerName || !customerPhone || !preferredDateRaw) {
-    res.status(400).json({ message: 'Заповніть ім’я, телефон і дату' })
-    return
-  }
-
-  const preferredDate = new Date(preferredDateRaw)
-  if (Number.isNaN(preferredDate.getTime())) {
-    res.status(400).json({ message: 'Некоректна дата' })
-    return
-  }
 
   const services = await serviceService.listServices({ slug, is_active: true })
   const service = services[0]
@@ -38,12 +27,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return
   }
 
+  const { preferred_date, note, ...details } = parsed.data
   const booking = await serviceService.createServiceBookings({
+    ...details,
     service_id: service.id,
-    customer_name: customerName,
-    customer_phone: customerPhone,
-    preferred_date: preferredDate,
-    note,
+    preferred_date: new Date(preferred_date),
+    note: note || null,
   })
 
   res.status(201).json({

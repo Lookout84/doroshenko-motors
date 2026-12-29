@@ -2,13 +2,20 @@
 
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { site } from '@/config/site'
 import { uk } from '@/i18n/uk'
 import { cn } from '@/lib/cn'
-import { bookingSchema, invalidBookingFields, type BookingField } from '@/lib/validation'
+import {
+  bookingSchema,
+  invalidBookingFields,
+  type BookingField,
+  type BookingInput,
+} from '@/lib/validation'
 
-type EngineSource = 'buy-from-us' | 'bring-own'
+type EngineSource = BookingInput['engineSource']
 
 interface BookingValues {
+  name: string
   make: string
   model: string
   year: string
@@ -19,6 +26,7 @@ interface BookingValues {
 }
 
 const INITIAL: BookingValues = {
+  name: '',
   make: '',
   model: '',
   year: '',
@@ -29,6 +37,7 @@ const INITIAL: BookingValues = {
 }
 
 const ERROR_MESSAGES: Record<BookingField, string> = {
+  name: uk.service.booking.errors.name,
   make: uk.service.booking.errors.make,
   model: uk.service.booking.errors.model,
   year: uk.service.booking.errors.year,
@@ -40,17 +49,32 @@ const ERROR_MESSAGES: Record<BookingField, string> = {
 const inputClass =
   'mt-1.5 h-12 w-full rounded-btn border border-field-border bg-card px-3 text-[15px] text-ink'
 
-interface BookingFormProps {
-  /** Заглушка server action: поки що лише локальний стан. */
-  onSubmit?: (values: BookingValues) => Promise<void>
+/** Надсилає заявку в Medusa через проксі-маршрут; кидає помилку, якщо її не збережено. */
+async function sendBooking(input: BookingInput): Promise<void> {
+  const response = await fetch(`/api/services/${site.replacementServiceSlug}/book`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      customer_name: input.name,
+      customer_phone: input.phone,
+      preferred_date: input.date,
+      vehicle_make: input.make,
+      vehicle_model: input.model,
+      vehicle_year: Number(input.year),
+      vehicle_vin: input.vin,
+      engine_source: input.engineSource,
+    }),
+  })
+  if (!response.ok) throw new Error(`Booking API ${response.status}`)
 }
 
 /** Форма запису на заміну двигуна з валідацією zod на клієнті. */
-export function BookingForm({ onSubmit }: BookingFormProps) {
+export function BookingForm() {
   const id = useId()
   const [values, setValues] = useState<BookingValues>(INITIAL)
   const [errors, setErrors] = useState<Partial<Record<BookingField, string>>>({})
   const [success, setSuccess] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [pending, setPending] = useState(false)
 
   function update<K extends keyof BookingValues>(key: K, value: BookingValues[K]) {
@@ -59,6 +83,7 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
       setErrors((prev) => ({ ...prev, [key]: undefined }))
     }
     setSuccess(false)
+    setFailed(false)
   }
 
   function fieldError(field: BookingField): string | undefined {
@@ -78,11 +103,15 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
     }
 
     setErrors({})
+    setFailed(false)
     setPending(true)
     try {
-      await onSubmit?.(parsed.data)
+      await sendBooking(parsed.data)
       setSuccess(true)
       setValues(INITIAL)
+    } catch {
+      // Введені дані лишаємо у формі, щоб клієнт міг повторити спробу
+      setFailed(true)
     } finally {
       setPending(false)
     }
@@ -96,6 +125,7 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
       placeholder?: string
       inputMode?: 'text' | 'numeric'
       autoComplete?: string
+      maxLength?: number
     }
   ) => (
     <div>
@@ -109,6 +139,7 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
         inputMode={extra?.inputMode}
         autoComplete={extra?.autoComplete}
         placeholder={extra?.placeholder}
+        maxLength={extra?.maxLength ?? 100}
         value={values[field]}
         onChange={(event) => update(field, event.target.value)}
         aria-invalid={fieldError(field) ? true : undefined}
@@ -126,19 +157,24 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        {textField('make', uk.service.booking.fields.make, { autoComplete: 'off' })}
+        {textField('make', uk.service.booking.fields.make, {
+          autoComplete: 'off',
+          placeholder: uk.service.booking.placeholders.make,
+        })}
         {textField('model', uk.service.booking.fields.model, {
           autoComplete: 'off',
-          placeholder: '[МОДЕЛЬ]',
+          placeholder: uk.service.booking.placeholders.model,
         })}
         {textField('year', uk.service.booking.fields.year, {
           inputMode: 'numeric',
           autoComplete: 'off',
-          placeholder: '[РІК]',
+          placeholder: uk.service.booking.placeholders.year,
+          maxLength: 4,
         })}
         {textField('vin', uk.service.booking.fields.vin, {
           autoComplete: 'off',
-          placeholder: '[VIN]',
+          placeholder: uk.service.booking.placeholders.vin,
+          maxLength: 40,
         })}
       </div>
 
@@ -170,7 +206,7 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {textField('date', uk.service.booking.fields.date, { type: 'date' })}
+        {textField('name', uk.service.booking.fields.name, { autoComplete: 'name' })}
 
         <div>
           <label htmlFor={`${id}-phone`} className="text-[13px] text-muted">
@@ -195,6 +231,8 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
             </p>
           )}
         </div>
+
+        {textField('date', uk.service.booking.fields.date, { type: 'date' })}
       </div>
 
       <Button
@@ -204,12 +242,21 @@ export function BookingForm({ onSubmit }: BookingFormProps) {
         className="w-full min-h-[56px]"
         disabled={pending}
       >
-        {uk.service.booking.submit}
+        {pending ? uk.service.booking.submitting : uk.service.booking.submit}
       </Button>
 
       {success && (
         <p role="status" className="text-[15px] text-success">
           {uk.service.booking.success}
+        </p>
+      )}
+
+      {failed && (
+        <p role="alert" className="text-[15px] text-danger">
+          {uk.service.booking.failure}{' '}
+          <a href={site.phoneHref} className="font-semibold underline">
+            {site.phoneLabel}
+          </a>
         </p>
       )}
     </form>

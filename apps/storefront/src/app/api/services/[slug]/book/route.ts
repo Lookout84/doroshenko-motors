@@ -1,20 +1,20 @@
 import { NextResponse } from 'next/server'
+import { STORE_HEADERS, storeUrl } from '@/lib/medusa/config'
 
 export async function POST(request: Request, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params
-  const backendUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ?? 'http://localhost:9000'
-  const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? ''
   const body = await request.text()
 
-  const response = await fetch(`${backendUrl}/store/services/${slug}/book`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(publishableKey ? { 'x-publishable-api-key': publishableKey } : {}),
-    },
-    body,
-  })
-
-  const data = await response.json().catch(() => ({}))
-  return NextResponse.json(data, { status: response.status })
+  try {
+    const response = await fetch(storeUrl(`/store/services/${encodeURIComponent(slug)}/book`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...STORE_HEADERS },
+      body,
+    })
+    const data: unknown = await response.json().catch(() => ({}))
+    return NextResponse.json(data, { status: response.status })
+  } catch {
+    // Бекенд недоступний — форма має показати помилку, а не успіх
+    return NextResponse.json({ message: 'Сервіс тимчасово недоступний' }, { status: 502 })
+  }
 }

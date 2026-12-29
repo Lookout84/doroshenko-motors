@@ -17,6 +17,8 @@ export const site = {
   warrantyDays: 30,
   reservationMinutes: 30,
   replacementDays: 3,
+  /** Slug послуги в Medusa, на яку створюються заявки з форми запису. */
+  replacementServiceSlug: 'zamena-dvyguna',
   prices: {
     replacementFrom: 12000,
     engineWithReplacementFrom: 45000,

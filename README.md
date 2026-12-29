@@ -121,9 +121,12 @@ Storefront: `/uk/catalog` (каталог із фільтрами за типо�
 
 - `GET /store/services` — список активних послуг.
 - `GET /store/services/:slug` — деталі послуги.
-- `POST /store/services/:slug/book` — заявка на запис (ім’я, телефон, дата).
+- `POST /store/services/:slug/book` — заявка на запис: `customer_name`, `customer_phone`,
+  `preferred_date` (YYYY-MM-DD), `vehicle_make`, `vehicle_model`, `vehicle_year`,
+  `vehicle_vin` (VIN або код двигуна), `engine_source` (`buy-from-us`/`bring-own`), `note?`.
 
-Storefront: `/uk/services` (список) і `/uk/services/:slug` (деталі + форма запису).
+Storefront: форма запису на `/zamina-dviguna#booking`, проксі `POST /api/services/:slug/book`.
+Slug послуги — `replacementServiceSlug` у `src/config/site.ts`.
 
 ## Кошик і замовлення
 
@@ -211,6 +214,9 @@ Admin API (`src/api/admin/`, захищені авторизацією адмі�
   (`available`/`reserved`/`sold`); для `reserved` виставляє `reserved_until` (+30 хв).
 - `GET /admin/purchase-orders` — замовлення (новіші перші), `?limit=`/`?offset=`,
   фільтр `?payment_status=pending|paid|failed`.
+- `GET /admin/service-bookings` — записи на сервіс (новіші перші), `?limit=`/`?offset=`,
+  фільтр `?status=pending|confirmed|cancelled`.
+- `POST /admin/service-bookings/:id/status` — зміна статусу запису.
 - `POST /admin/stock-items/import` — імпорт складу з CSV (тіло `{ csv }`); наявні
   інвентарні номери пропускаються, помилки валідації повертаються з номером рядка.
 - `GET /admin/stock-items/export` — експорт складу: за замовчуванням `.xlsx`,
@@ -227,6 +233,8 @@ Admin UI (`src/admin/`, авто-виявлення):
   кнопки «Експорт Excel»/«CSV» і «Переіндексувати пошук».
 - Сторінка «Імпорт складу» (`/app/stock-import`): завантаження CSV-файлу або
   вставлення тексту, звіт про імпортовані та пропущені позиції.
+- Сторінка «Записи на сервіс» (`/app/service-bookings`): клієнт, авто, бажана дата,
+  джерело двигуна, фільтр і зміна статусу.
 - Сторінка «Замовлення» (`/app/purchase-orders`): таблиця замовлень із доставкою,
   статусом оплати (badge + провайдер/номер платежу + дата), фільтром за статусом оплати
   та кнопками «Експорт Excel»/«CSV».
