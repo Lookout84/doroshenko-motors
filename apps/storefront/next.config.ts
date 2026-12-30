@@ -12,9 +12,8 @@ const nextConfig: NextConfig = {
   // Індикатор dev-режиму заважає скриншотам для звірки з макетом
   devIndicators: false,
   experimental: {
-    // Агентський nudge про апгрейд Next блокує запуск dev-сервера у скриншот-скриптах.
-    // Сама рекомендація оновлення лишається в README/звіті для користувача.
-    agentUpgrade: false,
+    // Політика оновлень безпеки Next.js (встановлено під час security-апгрейду).
+    agentUpgrade: 'security',
   },
   turbopack: {
     rules: {
