@@ -42,6 +42,10 @@ const env = {
   LIQPAY_PUBLIC_KEY: 'e2e_public',
   LIQPAY_PRIVATE_KEY: 'e2e_private',
   LIQPAY_SANDBOX: '0',
+  // Замість Telegram відповідає сервер із telegram.spec.ts
+  TELEGRAM_API_URL: 'http://127.0.0.1:3290',
+  TELEGRAM_BOT_TOKEN: 'e2e-bot',
+  TELEGRAM_CHAT_ID: '-100',
   NEXT_PUBLIC_MEDUSA_BACKEND_URL: backendUrl,
   NEXT_PUBLIC_SITE_URL: storefrontUrl,
   E2E_ADMIN_EMAIL: 'admin@e2e.local',

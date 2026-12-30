@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
+import { bookingText, notifyManager } from '../../../../../lib/manager-notifications'
 import { SERVICE_MODULE } from '../../../../../modules/service'
 import ServiceModuleService from '../../../../../modules/service/service'
 import { StoreCreateServiceBooking } from './validators'
@@ -35,6 +36,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     note: note || null,
   })
 
+  void notifyManager(req.scope, bookingText(booking, service.title))
   res.status(201).json({
     booking: {
       id: booking.id,

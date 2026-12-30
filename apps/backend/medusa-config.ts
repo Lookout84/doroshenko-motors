@@ -20,6 +20,11 @@ module.exports = defineConfig({
   },
   modules: [
     {
+      // Події в Redis: недоставлені сповіщення менеджеру переживають перезапуск і повторюються
+      resolve: '@medusajs/medusa/event-bus-redis',
+      options: { redisUrl: process.env.REDIS_URL },
+    },
+    {
       // Фонові задачі та workflow-кроки (зокрема резервування) виконуються через Redis.
       resolve: '@medusajs/medusa/workflow-engine-redis',
       options: {

@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { ContainerRegistrationKeys, generateEntityId } from '@medusajs/framework/utils'
 import { getDeliveryPrice } from '../../../lib/delivery'
+import { newOrderText, notifyManager } from '../../../lib/manager-notifications'
 import { PAYMENT_GRACE_MS, PAYMENT_TTL_MS, paymentFor } from '../../../lib/orders'
 import { isLiqPayConfigured } from '../../../lib/payments/liqpay'
 import { extractUahPrice } from '../../../lib/store-catalog'
@@ -120,6 +121,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         price_uah: price,
       })) as unknown as Record<string, unknown>,
     })
+    void notifyManager(req.scope, newOrderText(order))
     res.status(201).json({ order: { id: order.id }, payment: paymentFor(order) })
   } catch (error) {
     // Замовлення не збереглося — позиції не мають зависнути

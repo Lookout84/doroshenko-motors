@@ -12,6 +12,7 @@
     "import:inventory": "medusa exec ./src/scripts/import-inventory.ts",
     "index:search": "medusa exec ./src/scripts/index-search.ts",
     "typecheck": "tsc --noEmit",
+    "telegram:check": "medusa exec ./src/scripts/telegram-check.ts",
     "setup": "medusa exec ./src/scripts/setup-store.ts"
   },
   "dependencies": {

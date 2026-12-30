@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { ContainerRegistrationKeys } from '@medusajs/framework/utils'
+import { leadText, notifyManager } from '../../../lib/manager-notifications'
 import { LEAD_MODULE } from '../../../modules/lead'
 import LeadModuleService from '../../../modules/lead/service'
 import { StoreCreateLead } from './validators'
@@ -15,11 +16,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const leadService = req.scope.resolve(LEAD_MODULE) as LeadModuleService
 
   if (input.type === 'callback') {
-    await leadService.createLeads({
+    const lead = await leadService.createLeads({
       type: input.type,
       customer_name: input.customer_name || null,
       customer_phone: input.customer_phone,
     })
+    void notifyManager(req.scope, leadText(lead))
     res.status(201).json({ created: true })
     return
   }
@@ -36,11 +38,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return
   }
 
-  await leadService.createLeads({
+  const lead = await leadService.createLeads({
     type: input.type,
     customer_phone: input.customer_phone,
     product_handle: product.handle,
     product_title: product.title,
   })
+  void notifyManager(req.scope, leadText(lead))
   res.status(201).json({ created: true })
 }

@@ -1,5 +1,10 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http'
 import { ContainerRegistrationKeys } from '@medusajs/framework/utils'
+import {
+  attentionOrderText,
+  notifyManager,
+  paidOrderText,
+} from '../../../../lib/manager-notifications'
 import { completePaidOrder } from '../../../../lib/orders'
 import {
   isLiqPayConfigured,
@@ -50,9 +55,29 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       logger.error(
         `LiqPay: сума ${payload.amount} ${payload.currency} не збігається із замовленням ${order.id}`
       )
-      await purchaseService.transitionStatus(order.id, ['new', 'cancelled'], 'attention')
-    } else if ((await completePaidOrder(req.scope, order, reference)) === 'attention') {
-      logger.error(`LiqPay: замовлення ${order.id} оплачено, але його позиції вже недоступні`)
+      const changed = await purchaseService.transitionStatus(
+        order.id,
+        ['new', 'cancelled'],
+        'attention'
+      )
+      if (changed) {
+        const reason = `LiqPay повідомив про оплату ${payload.amount} ${payload.currency}, сума не збігається`
+        void notifyManager(req.scope, attentionOrderText(order, reason))
+      }
+    } else {
+      const result = await completePaidOrder(req.scope, order, reference)
+      if (result === 'attention') {
+        logger.error(`LiqPay: замовлення ${order.id} оплачено, але його позиції вже недоступні`)
+      }
+      // LiqPay повторює callback: про вже оброблену оплату вдруге не сповіщаємо
+      const alreadyHandled = order.payment_status === 'paid' && order.status === result
+      if (result !== 'ignored' && !alreadyHandled) {
+        const text =
+          result === 'confirmed'
+            ? paidOrderText(order)
+            : attentionOrderText(order, 'Гроші надійшли, але позиції вже недоступні')
+        void notifyManager(req.scope, text)
+      }
     }
   } else if (outcome !== 'pending') {
     await purchaseService.recordPayment(order.id, outcome, reference)
