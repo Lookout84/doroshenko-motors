@@ -8,7 +8,7 @@ import type { Product, ProductType } from './types'
 export * from './types'
 
 /** Картка Medusa → контракт Product, з яким працюють компоненти. */
-export function toProduct(dto: CatalogCardDto): Product {
+export function toProduct(dto: CatalogCardDto & { description?: string | null }): Product {
   return {
     id: dto.id,
     handle: dto.handle,
@@ -26,6 +26,7 @@ export function toProduct(dto: CatalogCardDto): Product {
     hasVideo: dto.hasVideo,
     videoUrl: dto.videoUrl ?? null,
     images: dto.images ?? [],
+    description: dto.description ?? null,
     inventoryNumber: dto.inventoryNumber,
     condition: dto.condition,
     year: dto.year,

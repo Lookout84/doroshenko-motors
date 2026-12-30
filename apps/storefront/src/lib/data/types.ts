@@ -43,6 +43,8 @@ export interface Product {
   videoUrl: string | null
   /** Фото з адмінки, головне — перше. */
   images: string[]
+  /** Опис із Medusa; null — блок «Опис» не показуємо. */
+  description: string | null
   inventoryNumber: string
   condition: string
   year: number

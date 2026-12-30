@@ -226,6 +226,17 @@ export default async function ProductPage(props: ProductPageProps) {
           </section>
         </div>
 
+        {product.description && (
+          <section className="mt-10">
+            <h2 className="text-[28px] leading-none md:text-[32px]">
+              {uk.product.descriptionTitle}
+            </h2>
+            <p className="mt-4 max-w-[760px] whitespace-pre-line break-words text-[15px] leading-relaxed text-ink">
+              {product.description}
+            </p>
+          </section>
+        )}
+
         {!sold && (
           <SimilarProducts
             products={similar}

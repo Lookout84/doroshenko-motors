@@ -55,6 +55,8 @@ export interface CatalogCard {
   videoUrl: string | null
   /** Фото з адмінки, головне — перше. */
   images: string[]
+  /** Опис товару; null — якщо він порожній або лише повторює назву. */
+  description: string | null
   inventoryNumber: string
   condition: string
   year: number
@@ -70,10 +72,11 @@ export interface CatalogCard {
   partCategory?: string
   soldAt?: string
   reservedUntil?: string | null
+  /** Коли позицію додано в каталог. */
+  addedAt: string | null
 }
 
 export interface CatalogDetail extends CatalogCard {
-  description: string | null
   thumbnail: string | null
   warrantyMonths: number | null
   oemNumbers: string[]
@@ -185,6 +188,7 @@ interface RawProduct {
   handle: string
   description: string | null
   thumbnail: string | null
+  created_at: string | Date | null
   images?: Array<{ url: string; rank?: number | null }>
   stock_item: RawStockItem | null
   vehicle_modifications: RawModification[]
@@ -197,6 +201,7 @@ const PRODUCT_FIELDS = [
   'handle',
   'description',
   'thumbnail',
+  'created_at',
   'images.url',
   'images.rank',
   'stock_item.*',
@@ -281,6 +286,11 @@ function collectCompatibleModels(modifications: RawModification[]): CompatibleMo
   return models
 }
 
+function meaningfulDescription(product: RawProduct): string | null {
+  const text = product.description?.trim()
+  return text && text !== product.title.trim() ? text : null
+}
+
 function collectImages(product: RawProduct): string[] {
   const urls = [...(product.images ?? [])]
     .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
@@ -331,6 +341,7 @@ export function toCatalogCard(product: RawProduct): CatalogCard | null {
     hasVideo: Boolean(stock.video_url),
     videoUrl: stock.video_url,
     images: collectImages(product),
+    description: meaningfulDescription(product),
     inventoryNumber: stock.inventory_number,
     condition: stock.condition ?? '',
     year: stock.donor_year ?? compatibleModels[0]?.yearFrom ?? 0,
@@ -352,6 +363,7 @@ export function toCatalogCard(product: RawProduct): CatalogCard | null {
     partCategory: stock.category ?? undefined,
     soldAt: soldAt ? soldAt.slice(0, 10) : undefined,
     reservedUntil,
+    addedAt: toIso(product.created_at),
   }
 }
 
@@ -360,7 +372,6 @@ export function toCatalogDetail(product: RawProduct): CatalogDetail | null {
   if (!card || !product.stock_item) return null
   return {
     ...card,
-    description: product.description,
     thumbnail: product.thumbnail,
     warrantyMonths: product.stock_item.warranty_months,
     oemNumbers: product.stock_item.oem_numbers ?? [],
@@ -476,6 +487,11 @@ function matchesCard(card: CatalogCard, query: CatalogQuery): boolean {
   return true
 }
 
+/** Невідомий пробіг (0) — у кінці, а не перед справді малим. */
+function mileageOrder(card: CatalogCard): number {
+  return card.mileageKm > 0 ? card.mileageKm : Number.MAX_SAFE_INTEGER
+}
+
 function sortCards(cards: CatalogCard[], sort: CatalogSort): CatalogCard[] {
   const sorted = [...cards]
   switch (sort) {
@@ -484,10 +500,16 @@ function sortCards(cards: CatalogCard[], sort: CatalogSort): CatalogCard[] {
     case 'price-desc':
       return sorted.sort((a, b) => b.priceUah - a.priceUah)
     case 'mileage-asc':
-      return sorted.sort((a, b) => a.mileageKm - b.mileageKm)
+      return sorted.sort((a, b) => mileageOrder(a) - mileageOrder(b))
     case 'newest':
     default:
-      return sorted.sort((a, b) => b.year - a.year || a.priceUah - b.priceUah)
+      // Імпортовані разом мають однакову дату: спершу новіші авто
+      return sorted.sort(
+        (a, b) =>
+          (b.addedAt ?? '').localeCompare(a.addedAt ?? '') ||
+          b.year - a.year ||
+          a.priceUah - b.priceUah
+      )
   }
 }
 

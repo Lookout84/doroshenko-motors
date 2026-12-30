@@ -38,5 +38,8 @@ export default async function importInventory({ container, args }: ExecArgs) {
   for (const skip of result.skipped) {
     logger.warn(`Пропущено ${skip.inventory_number}: ${skip.reason}`)
   }
+  for (const missing of result.missingImages) {
+    logger.warn(`${missing.inventory_number}: не завантажено фото: ${missing.urls.join(', ')}`)
+  }
   logger.info(`Імпортовано ${result.imported} позицій із ${filePath}`)
 }

@@ -288,6 +288,7 @@ export const uk = {
     warrantyNote: 'Гарантія {days} днів, письмовий гарантійний талон.',
     warrantyLink: 'Умови гарантії',
     specsTitle: 'Характеристики',
+    descriptionTitle: 'Опис',
     specs: {
       codes: { engine: 'Код двигуна', gearbox: 'Код КПП', part: 'OEM-номер' },
       gearbox: 'Тип',

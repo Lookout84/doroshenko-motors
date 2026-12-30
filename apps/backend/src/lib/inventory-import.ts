@@ -5,6 +5,7 @@ import { INVENTORY_MODULE } from '../modules/inventory'
 import InventoryModuleService from '../modules/inventory/service'
 import { VEHICLE_MODULE } from '../modules/vehicle'
 import VehicleModuleService from '../modules/vehicle/service'
+import { storeRemoteImages } from './remote-images'
 
 /**
  * Спільна логіка імпорту складу з CSV (CLI-скрипт і адмін-маршрут).
@@ -13,7 +14,7 @@ import VehicleModuleService from '../modules/vehicle/service'
  *   inventory_number,type,title,price_uah,condition,donor_make,donor_model,
  *   donor_year,donor_vin,donor_country,engine_code,volume_cc,fuel,power_hp,mileage_km,
  *   warranty_months,gearbox_type,gearbox_code,gears_count,drive_type,
- *   category,oem_numbers,equipment,compat_engine_codes
+ *   category,oem_numbers,equipment,compat_engine_codes,description,image_urls
  *
  * Примітки:
  *   - type: engine | gearbox | part
@@ -23,6 +24,9 @@ import VehicleModuleService from '../modules/vehicle/service'
  *   - drive_type: fwd | rwd | awd
  *   - oem_numbers, equipment, compat_engine_codes: списки через ';'
  *   - compat_engine_codes: коди двигунів модифікацій, з якими зв'язати товар
+ *   - description: опис товару; якщо порожній — береться title
+ *   - image_urls: https-адреси фото через ';', перше — головне. Фото копіюються у сховище
+ *     Medusa, тому великі файли з фото імпортуйте через CLI, а не адмінку
  */
 
 type StockType = 'engine' | 'gearbox' | 'part'
@@ -62,11 +66,15 @@ export interface InventoryRow {
   category?: string
   oem_numbers?: string[]
   compat_engine_codes: string[]
+  description?: string
+  image_urls: string[]
 }
 
 export interface ImportResult {
   imported: number
   skipped: Array<{ inventory_number: string; reason: string }>
+  /** Позиції, які імпортовано, але частину фото завантажити не вдалося. */
+  missingImages: Array<{ inventory_number: string; urls: string[] }>
 }
 
 export class InventoryImportError extends Error {}
@@ -203,6 +211,8 @@ export function parseInventoryCsv(text: string): InventoryRow[] {
       category: clean(get('category')),
       oem_numbers: toList(get('oem_numbers')),
       compat_engine_codes: toList(get('compat_engine_codes')) ?? [],
+      description: clean(get('description')),
+      image_urls: toList(get('image_urls')) ?? [],
     }
   })
 }
@@ -238,7 +248,7 @@ export async function importInventoryRows(
   }
 
   if (queue.length === 0) {
-    return { imported: 0, skipped }
+    return { imported: 0, skipped, missingImages: [] }
   }
 
   const salesChannelService = container.resolve(Modules.SALES_CHANNEL)
@@ -247,10 +257,28 @@ export async function importInventoryRows(
     salesChannel = await salesChannelService.createSalesChannels({ name: 'Default' })
   }
 
+  // Фото завантажуємо до створення товарів, по одній позиції, щоб не тримати все в пам'яті
+  const missingImages: ImportResult['missingImages'] = []
+  const imagesByNumber = new Map<string, string[]>()
+  for (const item of queue) {
+    if (item.image_urls.length === 0) continue
+    const { urls, failed } = await storeRemoteImages(
+      container,
+      item.image_urls,
+      item.inventory_number.toLowerCase()
+    )
+    imagesByNumber.set(item.inventory_number, urls)
+    if (failed.length > 0) {
+      missingImages.push({ inventory_number: item.inventory_number, urls: failed })
+    }
+  }
+
   const productsData = queue.map((item) => ({
     title: item.title,
     handle: item.inventory_number.toLowerCase(),
-    description: item.title,
+    description: item.description ?? item.title,
+    images: (imagesByNumber.get(item.inventory_number) ?? []).map((url) => ({ url })),
+    thumbnail: imagesByNumber.get(item.inventory_number)?.[0],
     status: ProductStatus.PUBLISHED,
     options: [{ title: 'Варіант', values: ['Єдиний'] }],
     variants: [
@@ -330,5 +358,5 @@ export async function importInventoryRows(
     }
   }
 
-  return { imported: queue.length, skipped }
+  return { imported: queue.length, skipped, missingImages }
 }

@@ -29,7 +29,7 @@ export function ProductGallery({ type, images, videoUrl, sold, productName }: Pr
   const photoIndex = active?.src ? images.indexOf(active.src) + 1 : 1
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="relative flex h-[260px] items-center justify-center overflow-hidden rounded-panel bg-placeholder md:h-[440px]">
         {active?.video ? (
           <ProductVideo
