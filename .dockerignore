@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/.medusa
+**/dist
+**/static
+**/.env
+**/.env.*
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.git
+docs

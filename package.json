@@ -1,0 +1,31 @@
+{
+  "name": "doroshenko-motors",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @doroshenko-motors/shared build && pnpm -r --parallel dev",
+    "backend:dev": "pnpm --filter @doroshenko-motors/shared build && pnpm --filter @doroshenko-motors/backend dev",
+    "storefront:dev": "pnpm --filter @doroshenko-motors/shared build && pnpm --filter @doroshenko-motors/storefront dev",
+    "build": "pnpm --filter @doroshenko-motors/shared build && pnpm -r build",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "prepare": "husky",
+    "typecheck": "pnpm --filter @doroshenko-motors/shared build && pnpm -r typecheck",
+    "e2e": "node scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
+    "prettier": "^3.6.2"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,json,md,css,yml,yaml}": "prettier --write"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+.medusa
+pnpm-lock.yaml
+LICENSE
+next-env.d.ts
+test-results
+playwright-report
+docs/design
